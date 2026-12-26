@@ -16,7 +16,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   font: 400 17px/1.5 Rubik, system-ui, sans-serif; color: var(--fg); background: var(--a);
-  min-height: 100dvh; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; overflow-x: clip;
+  min-height: 100dvh; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent;
 }
 body[data-hue="1"] { --a: #ff8a6b; --b: #ff7350; } body[data-hue="2"] { --a: #5fdab5; --b: #41c79f; } body[data-hue="3"] { --a: #92bbff; --b: #77a6fb; }
 body[data-hue="4"] { --a: #ffa3d3; --b: #fb88c3; } body[data-hue="5"] { --a: #d2ea52; --b: #bfda36; }
@@ -46,7 +46,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 button:disabled { cursor: default; }
 .link { background: none; color: inherit; text-decoration: underline; text-underline-offset: 4px; font-weight: 500; padding-inline: 0; }
 
-#app { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+#app { overflow-x: clip; flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .loading { margin: auto; font-weight: 600; }
 .page { width: 100%; max-width: 760px; margin: 0 auto; padding: max(1.4rem, env(safe-area-inset-top)) 1rem 1.4rem; flex: 1; display: flex; flex-direction: column; gap: 1.1rem; }
 .lead { font-size: 1.15rem; font-weight: 500; }
