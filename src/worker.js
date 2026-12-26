@@ -61,10 +61,6 @@ export class Game extends DurableObject {
         round_id INTEGER NOT NULL, voter TEXT NOT NULL, nominee INTEGER NOT NULL, PRIMARY KEY (round_id, voter));
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY);
     `);
-    if (!this.get("seeded")) {
-      for (const [name, emoji] of SEED_PEOPLE) this.sql.exec("INSERT INTO people (name, emoji) VALUES (?, ?)", name, emoji);
-      this.set("seeded", true);
-    }
     if (!this.get("questionsV2")) {
       // Runs once: swap the unplayed samples for the family's own list, leaving anything the host added.
       ctx.storage.transactionSync(() => {
@@ -73,6 +69,15 @@ export class Game extends DurableObject {
           if (!this.rows("SELECT 1 FROM questions WHERE text = ?", text).length) this.sql.exec("INSERT INTO questions (text, emoji) VALUES (?, ?)", text, emoji);
         }
         this.set("questionsV2", true);
+      });
+    }
+    if (!this.get("peopleV2")) {
+      // Runs once: make the family list exactly SEED_PEOPLE. Anyone already on it keeps their photo.
+      ctx.storage.transactionSync(() => {
+        const current = this.rows("SELECT id, name FROM people WHERE gone = 0");
+        for (const p of current) if (!SEED_PEOPLE.includes(p.name)) this.sql.exec("UPDATE people SET gone = 1 WHERE id = ?", p.id);
+        for (const name of SEED_PEOPLE) if (!current.some((p) => p.name === name)) this.sql.exec("INSERT INTO people (name) VALUES (?)", name);
+        this.set("peopleV2", true);
       });
     }
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));

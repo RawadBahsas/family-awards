@@ -1,6 +1,6 @@
 // Starting content for a brand new game. Everything here can be edited from /admin.
 export const SEED_PEOPLE = [
-  ["Grandma", "👵"], ["Grandpa", "👴"], ["Mum", "👩"], ["Dad", "👨"], ["Auntie", "💃"], ["Uncle", "🕺"],
+  "اسامة", "روان", "زينة", "ريان", "معن", "لمى", "نايا", "سوسن", "وجد", "نجوى", "يزن", "اريج", "ادم", "مازن", "نور", "رامي", "ضحى", "نزهاء", "غيث", "رواد", "تالة",
 ];
 
 // The generic samples the game first shipped with, removed from existing games when unplayed.

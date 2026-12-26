@@ -85,7 +85,7 @@ function voteView() {
     <div class="ask"><p class="num">Question ${r.n}</p>
       <h1 dir="auto"><span class="qe">${esc(r.emoji)}</span> ${esc(r.text)}</h1></div>
     <div class="clock" hidden><i></i><b></b></div>
-    <div class="ballots">${list.map((p) => `<button class="ballot" data-vote="${p.id}" aria-pressed="false" ${tv ? "disabled" : ""}>${avatar(p)}<b dir="auto">${esc(p.name)}</b></button>`).join("")}</div>
+    <div class="ballots ${list.length > 12 ? "many" : ""}">${list.map((p) => `<button class="ballot" data-vote="${p.id}" aria-pressed="false" ${tv ? "disabled" : ""}>${avatar(p)}<b dir="auto">${esc(p.name)}</b></button>`).join("")}</div>
     <p class="status" role="status"></p>
   </div>${tv ? `<div class="corner">${qr()}<span>${esc(joinUrl)}</span></div>` : ""}${soundButton()}`;
 }
