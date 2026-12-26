@@ -190,7 +190,7 @@ dialog form { display: grid; gap: .9rem; } .photo { display: flex; align-items: 
 /* Arabic names keep their own reading order but line up with the English layout. */
 .board b, .win summary small, .win summary b, .bars span, .rest span { text-align: left; }
 /* Big families: smaller cards so everyone fits with little or no scrolling. */
-.many { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: .5rem; }
+.many { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: .45rem; }
 .many .av { --s: 48px; } .many .ballot { padding: .6rem .2rem .5rem; gap: .3rem; }
 .tv .many { grid-template-columns: repeat(7, 1fr); gap: 1.4vmin; } .tv .vote .many .av { --s: 9vmin; }
 body:has(#tabs:not([hidden])) .status { bottom: calc(60px + env(safe-area-inset-bottom)); }
