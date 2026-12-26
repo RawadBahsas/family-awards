@@ -1,0 +1,40 @@
+# The Family Awards
+
+A live "who in the family is most likely to..." voting game. The host picks a question, it appears on
+everyone's phone at once, they vote, and the winner is revealed on a podium.
+
+| Page | Who it's for |
+| --- | --- |
+| `/` | Everyone. Open the link and vote. |
+| `/admin` | The host. Questions, family, and running the game. |
+| `/tv` | Optional big screen with a QR code to join. |
+
+It runs on Cloudflare Workers with one Durable Object holding the live connections and the saved data.
+Durable Objects with SQLite storage are available on Cloudflare's free plan.
+
+## Put it online
+
+**From GitHub (works from a phone):** in the Cloudflare dashboard open Workers & Pages, create an
+application, import this repository, keep the default settings (deploy command `npx wrangler deploy`) and deploy.
+
+**From a computer:** install Node.js 22.19 or newer, open a terminal in this folder, then run:
+
+    npm install
+    npx wrangler login
+    npm run deploy
+
+Then open `/admin` on your new address **straight away**: the first person there chooses the host PIN.
+
+Forgot the PIN? Add a secret named `ADMIN_PIN` to the Worker in Cloudflare. It replaces the old one.
+
+## Good to know
+
+- Each phone gets one vote per question and can change it until voting closes. A private browser window counts as another phone.
+- Individual votes are never sent to anyone's screen, including the host's.
+- Anyone with the link can join. Search engines are told not to list it.
+- "Clear all results" in Setup starts a new game and keeps your questions and family.
+
+## Run it locally
+
+    npm install
+    npm run dev
