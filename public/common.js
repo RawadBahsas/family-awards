@@ -1,7 +1,24 @@
+import { creature } from "/creatures.js";
+
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const WORDS = {
+  vote: ["صوت واحد", "صوتين", "أصوات", "صوت"],
+  title: ["لقب واحد", "لقبين", "ألقاب", "لقب"],
+  question: ["سؤال واحد", "سؤالين", "أسئلة", "سؤال"],
+  person: ["شخص واحد", "شخصين", "أشخاص", "شخص"],
+  time: ["مرة وحدة", "مرتين", "مرات", "مرة"],
+};
+/** Arabic counting: one, two, 3 to 10, and 11 or more each take a different form. */
+export function count(n, word) {
+  const [one, two, few, many] = WORDS[word];
+  if (n === 0) return `ولا ${many}`;
+  if (n === 1) return one;
+  if (n === 2) return two;
+  return `${n} ${n % 100 >= 3 && n % 100 <= 10 ? few : many}`;
+}
+export const pick = (list, seed) => list[Math.abs(Math.floor(seed)) % list.length];
 export const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } },
@@ -17,21 +34,20 @@ export function toast(text) {
 }
 
 // ---- people ----
+/** A photo if there is one, then the host's emoji, then a cartoon creature. */
 export function avatar(p, cls = "") {
   if (!p) return "";
-  const inner = p.photo
-    ? `<img src="/photo/${p.id}?v=${p.photo}" alt="">`
-    : `<span>${esc(p.emoji || [...p.name][0].toUpperCase())}</span>`;
-  return `<span class="av c${p.id % 8} ${cls}" aria-hidden="true">${inner}</span>`;
+  if (!p.photo && !p.emoji) return `<span class="av ${cls}" aria-hidden="true">${creature(p.id)}</span>`;
+  const inner = p.photo ? `<img src="/photo/${p.id}?v=${p.photo}" alt="">` : `<span>${esc(p.emoji)}</span>`;
+  return `<span class="av solid c${p.id % 8} ${cls}" aria-hidden="true">${inner}</span>`;
 }
 export const finder = (state) => {
   const map = new Map(state.people.map((p) => [p.id, p]));
-  return (id) => map.get(id) ?? { id, name: "Someone", emoji: "👤" };
+  return (id) => map.get(id) ?? { id, name: "حدا", emoji: "👤" };
 };
 export const names = (find, ids) => {
   const n = ids.map((id) => find(id).name);
-  if (n.length > 1 && n.every((x) => /^[\u0600-\u06ff]/.test(x))) return `${n.slice(0, -1).join("، ")} و${n.at(-1)}`;
-  return n.length < 2 ? n.join("") : `${n.slice(0, -1).join(", ")} and ${n.at(-1)}`;
+  return n.length < 2 ? n.join("") : `${n.slice(0, -1).join("، ")} و${n.at(-1)}`;
 };
 
 /** One random id per phone, so each phone gets one vote per question. */
@@ -43,14 +59,14 @@ function deviceId() {
 
 // ---- live connection ----
 /** Keeps one socket open, reconnecting when the phone wakes up or the network drops. */
-export function connect(role, onState) {
+export function connect(role, onState, onReact = () => {}) {
   let ws, retry = 0, timer, seen = 0;
   const api = {
     skew: 0,
     now: () => Date.now() + api.skew,
     send(m) {
       if (ws?.readyState === 1) { ws.send(JSON.stringify(m)); return true; }
-      toast("Reconnecting. Try again in a second.");
+      toast("عم نرجع نتصل. ثانية وجربوا.");
       return false;
     },
   };
@@ -68,6 +84,7 @@ export function connect(role, onState) {
       if (e.data === "pong") return;
       const m = JSON.parse(e.data);
       if (m.t === "error") return toast(m.text);
+      if (m.t === "react") return onReact(m.e);
       if (m.t === "token") return store.set("token", m.token);
       if (m.t === "state") {
         api.skew = m.now - Date.now();
@@ -96,13 +113,13 @@ export function connect(role, onState) {
 // ---- host controls, shared by the host desk and the host's own player screen ----
 export function hostControls(state) {
   const next = nextQuestion(state);
-  const ask = next && { label: state.results.length ? "Next question" : "Ask the first question", send: { t: "ask", id: next.id } };
-  const awards = { label: "Final awards", send: { t: "awards" } };
-  const reveal = { label: "Reveal the winner", send: { t: "reveal" } };
+  const ask = next && { label: state.results.length ? "السؤال اللي بعدو" : "يلا نبلش!", send: { t: "ask", id: next.id } };
+  const awards = { label: "الجوائز النهائية", send: { t: "awards" } };
+  const reveal = { label: "اكشفوا النتيجة", send: { t: "reveal" } };
   switch (state.phase) {
-    case "voting": return [reveal, { label: "Stop voting", send: { t: "close" } }];
-    case "closed": return [reveal, { label: "Reopen voting", send: { t: "reopen" } }];
-    case "awards": return [{ label: "Back to the lobby", send: { t: "lobby" } }];
+    case "voting": return [reveal, { label: "سكّر التصويت", send: { t: "close" } }];
+    case "closed": return [reveal, { label: "افتح التصويت", send: { t: "reopen" } }];
+    case "awards": return [{ label: "ارجع للبداية", send: { t: "lobby" } }];
     default: return [ask, state.results.length && awards].filter(Boolean);
   }
 }
@@ -134,7 +151,8 @@ export const sound = {
   fanfare() { if (this.on) [[523, 0], [659, 0.13], [784, 0.26], [1047, 0.4]].forEach(([f, t]) => this.note(f, t, t === 0.4 ? 1.1 : 0.22, "triangle", 0.25)); },
 };
 
-export function confetti() {
+/** Confetti cannons from both sides, with a few of the question's own emoji mixed in. */
+export function confetti(emoji = "🎉") {
   if (calm) return;
   const c = document.createElement("canvas");
   c.className = "confetti";
@@ -143,7 +161,7 @@ export function confetti() {
   const g = c.getContext("2d");
   const colours = ["#ffb81c", "#ff6f52", "#4fc3a1", "#86b3ff", "#f59ac4", "#c9e04f"];
   const bits = Array.from({ length: 150 }, (_, i) => ({
-    x: innerWidth * (i % 2), y: innerHeight * 0.55, s: 5 + Math.random() * 7, a: Math.random() * 6, f: colours[i % 6],
+    x: innerWidth * (i % 2), y: innerHeight * 0.55, s: 5 + Math.random() * 7, a: Math.random() * 6, f: colours[i % 6], e: i % 7 === 0,
     vx: (i % 2 ? -1 : 1) * Math.random() * innerWidth * 0.95, vy: -innerHeight * (0.5 + Math.random() * 0.75),
   }));
   let last = performance.now();
@@ -154,7 +172,9 @@ export function confetti() {
     g.clearRect(0, 0, c.width, c.height);
     for (const b of bits) {
       b.vy += innerHeight * 0.95 * dt; b.vx *= 1 - 1.1 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += 5 * dt;
-      g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.f; g.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2); g.restore();
+      g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.f;
+      if (b.e) { g.font = `${b.s * 3.2}px sans-serif`; g.fillText(emoji, -b.s * 1.6, b.s); } else g.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2);
+       g.restore();
     }
     if (now - start < 4500) requestAnimationFrame(tick); else c.remove();
   });

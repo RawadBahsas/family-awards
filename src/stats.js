@@ -66,35 +66,27 @@ export function computeAwards(results) {
     s.rank = rank;
   });
 
+  // The screens turn these into words.
   const extras = [];
-  const person = (key, emoji, label, score, detail) => {
+  const person = (key, score) => {
     const { top, out } = best(board, score);
-    if (top) extras.push({ key, emoji, label, people: out.map((s) => s.p), detail: detail(top) });
+    if (top && out.length <= 3) extras.push({ key, people: out.map((s) => s.p), n: top });
   };
-  const n = (c, one, many = one + "s") => `${c} ${c === 1 ? one : many}`;
-  person("votes", "🗳️", "Crowd favourite", (s) => s.votes, (c) => `${n(c, "vote")} across the whole game`);
-  person("seconds", "🥈", "Always the bridesmaid", (s) => s.seconds, (c) => `Runner-up ${n(c, "time")}`);
-  person("range", "🎭", "Jack of all trades", (s) => s.named, (c) => `Got votes in ${n(c, "different question")}`);
+  person("votes", (s) => s.votes);
+  person("seconds", (s) => s.seconds);
+  person("range", (s) => s.named);
 
   const played = results.filter((r) => r.total > 1);
   const contested = played.filter((r) => r.tally.length > 1);
   if (contested.length) {
     const gap = (r) => r.tally[0].votes - r.tally[1].votes;
     const r = contested.reduce((a, b) => (gap(b) < gap(a) || (gap(b) === gap(a) && b.total > a.total) ? b : a));
-    extras.push({
-      key: "closest", emoji: "📸", label: "Photo finish", people: r.tally.filter((t) => t.place === 1 || (gap(r) && t.place === 2)).map((t) => t.p),
-      title: r.title, detail: gap(r) ? `Decided by ${n(gap(r), "vote")}` : "A dead heat",
-    });
+    extras.push({ key: "closest", title: r.title, n: gap(r), people: r.tally.filter((t) => t.place === 1 || (gap(r) && t.place === 2)).map((t) => t.p) });
   }
   if (played.length) {
     const share = (r) => r.tally[0].votes / r.total;
     const r = played.reduce((a, b) => (share(b) > share(a) || (share(b) === share(a) && b.total > a.total) ? b : a));
-    if (r.winners.length === 1) {
-      extras.push({
-        key: "landslide", emoji: "🌊", label: "Biggest landslide", people: r.winners,
-        title: r.title, detail: `${r.tally[0].votes} of ${r.total} votes`,
-      });
-    }
+    if (r.winners.length === 1) extras.push({ key: "landslide", title: r.title, n: r.tally[0].votes, total: r.total, people: r.winners });
   }
   return { board, champions: board.filter((s) => s.rank === 1 && s.wins).map((s) => s.p), extras };
 }

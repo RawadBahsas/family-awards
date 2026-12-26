@@ -17,11 +17,12 @@ export default {
   },
 };
 
-const DEFAULT_SETTINGS = { title: "The Family Awards", timer: 0 };
+const DEFAULT_SETTINGS = { title: "جوائز العيلة", timer: 0 };
 const IDLE = { phase: "lobby", roundId: null, endsAt: null, at: 0 };
 const MIN_PIN = 6;
 const MAX_TRIES = 5;
 const LOCK_MS = 5 * 60_000;
+const REACTIONS = ["😂", "🔥", "👏", "😱", "🍅", "💃"];
 const LEADING_EMOJI = /^(\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*)\s*/u;
 
 const clean = (v, max) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -88,7 +89,12 @@ export class Game extends DurableObject {
   get(key) { const r = this.rows("SELECT value FROM meta WHERE key = ?", key)[0]; return r ? JSON.parse(r.value) : null; }
   set(key, value) { this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", key, JSON.stringify(value)); }
   get stage() { return this.get("stage") ?? IDLE; }
-  get settings() { return { ...DEFAULT_SETTINGS, ...this.get("settings") }; }
+  get settings() {
+    const saved = { ...DEFAULT_SETTINGS, ...this.get("settings") };
+    // The first version's English default, saved by games that opened Setup back then.
+    if (saved.title === "The Family Awards") saved.title = DEFAULT_SETTINGS.title;
+    return saved;
+  }
 
   // ---- connections ----
   async fetch(request) {
@@ -116,7 +122,7 @@ export class Game extends DurableObject {
       await this.handle(ws, m);
     } catch (e) {
       if (!(e instanceof Oops)) console.error(e);
-      this.send(ws, { t: "error", text: e instanceof Oops ? e.message : "Something went wrong. Please try again." });
+      this.send(ws, { t: "error", text: e instanceof Oops ? e.message : "صار شي غلط. جربوا مرة تانية." });
     }
   }
   webSocketClose(ws) { this.broadcast(ws); }
@@ -144,6 +150,14 @@ export class Game extends DurableObject {
         return this.broadcast();
       }
       case "vote": return this.vote(att.playing && att.me, Number(m.id), Number(m.round));
+      case "react": {
+        // Emoji thrown on screen. Never during voting, and at most a few a second from each phone.
+        const now = Date.now();
+        if (!REACTIONS.includes(m.e) || this.stage.phase === "voting" || now - (att.thrown ?? 0) < 200) return;
+        attach({ thrown: now });
+        for (const s of this.ctx.getWebSockets()) this.send(s, { t: "react", e: m.e });
+        return;
+      }
       case "pin": {
         const token = await this.login(att.ip, String(m.pin ?? ""));
         attach({ admin: true });
@@ -156,7 +170,7 @@ export class Game extends DurableObject {
         return this.broadcast();
       }
     }
-    if (!att.admin) throw new Oops("Please enter the host PIN first.");
+    if (!att.admin) throw new Oops("لازم تدخلوا الرقم السري أول.");
     await this.command(m);
     this.broadcast();
   }
@@ -165,9 +179,9 @@ export class Game extends DurableObject {
 
   vote(me, nominee, roundId) {
     const s = this.stage;
-    if (!me) throw new Oops("Reload the page to vote.");
-    if (s.phase !== "voting" || s.roundId !== roundId || (s.endsAt && Date.now() > s.endsAt)) throw new Oops("Voting has closed for this one.");
-    if (!this.person(nominee)?.nominee) throw new Oops("That person can't be voted for.");
+    if (!me) throw new Oops("حدّثوا الصفحة لتقدروا تصوتوا.");
+    if (s.phase !== "voting" || s.roundId !== roundId || (s.endsAt && Date.now() > s.endsAt)) throw new Oops("راحت عليكم! سكّر التصويت.");
+    if (!this.person(nominee)?.nominee) throw new Oops("هالشخص مو عاللائحة.");
     this.sql.exec("INSERT OR REPLACE INTO votes (round_id, voter, nominee) VALUES (?, ?, ?)", roundId, me, nominee);
     this.broadcast();
   }
@@ -176,7 +190,7 @@ export class Game extends DurableObject {
     const now = Date.now();
     const fails = this.get("fails") ?? {};
     for (const k of Object.keys(fails)) if (fails[k].until < now) delete fails[k];
-    if (fails[ip]?.n >= MAX_TRIES) throw new Oops("Too many wrong tries. Wait five minutes and try again.");
+    if (fails[ip]?.n >= MAX_TRIES) throw new Oops("محاولات كتير غلط. استنوا خمس دقايق وجربوا.");
 
     const stored = this.get("pin");
     if (!this.env.ADMIN_PIN && !stored) {
@@ -188,7 +202,7 @@ export class Game extends DurableObject {
       if (!ok) {
         fails[ip] = { n: (fails[ip]?.n ?? 0) + 1, until: now + LOCK_MS };
         this.set("fails", fails);
-        throw new Oops("That PIN isn't right.");
+        throw new Oops("الرقم السري غلط.");
       }
     }
     delete fails[ip];
@@ -199,7 +213,7 @@ export class Game extends DurableObject {
   }
 
   async savePin(pin) {
-    if (pin.length < MIN_PIN) throw new Oops(`Use at least ${MIN_PIN} characters.`);
+    if (pin.length < MIN_PIN) throw new Oops(`الرقم السري لازم يكون ${MIN_PIN} خانات أو أكتر.`);
     const salt = crypto.randomUUID();
     this.set("pin", { salt, hash: await hash(salt + pin) });
   }
@@ -209,13 +223,13 @@ export class Game extends DurableObject {
     const s = this.stage;
     const id = Number(m.id) || 0;
     const stage = (patch) => this.set("stage", { ...IDLE, at: Date.now(), ...patch });
-    const need = (...phases) => { if (!phases.includes(s.phase)) throw new Oops("The game has already moved on."); };
+    const need = (...phases) => { if (!phases.includes(s.phase)) throw new Oops("اللعبة سبقتكم لمرحلة تانية."); };
 
     switch (m.t) {
       case "ask": {
         const q = this.rows("SELECT * FROM questions WHERE id = ?", id)[0];
-        if (!q) throw new Oops("That question was deleted.");
-        if (!this.rows("SELECT 1 FROM people WHERE nominee = 1 AND gone = 0 LIMIT 1").length) throw new Oops("Add some family members first.");
+        if (!q) throw new Oops("هالسؤال انحذف.");
+        if (!this.rows("SELECT 1 FROM people WHERE nominee = 1 AND gone = 0 LIMIT 1").length) throw new Oops("ضيفوا أفراد العيلة أول.");
         this.dropOpenRound();
         for (const r of this.rows("SELECT id FROM rounds WHERE question_id = ?", id)) this.dropRound(r.id);
         const round = this.rows("INSERT INTO rounds (question_id, text, emoji) VALUES (?, ?, ?) RETURNING id", id, q.text, q.emoji)[0];
@@ -236,7 +250,7 @@ export class Game extends DurableObject {
       case "lobby": this.dropOpenRound(); return stage({});
       case "awards":
         this.dropOpenRound();
-        if (!this.results().length) throw new Oops("Play at least one question first.");
+        if (!this.results().length) throw new Oops("العبوا سؤال واحد عالأقل.");
         return stage({ phase: "awards" });
       case "reset":
         this.sql.exec("DELETE FROM votes");
@@ -252,7 +266,7 @@ export class Game extends DurableObject {
         return this.set("settings", next);
       }
       case "setpin":
-        if (this.env.ADMIN_PIN) throw new Oops("The PIN is set in Cloudflare, so change it there.");
+        if (this.env.ADMIN_PIN) throw new Oops("الرقم السري محطوط بـ Cloudflare، غيّروه من هناك.");
         return this.savePin(String(m.pin ?? ""));
 
       case "addPeople": {
@@ -266,12 +280,12 @@ export class Game extends DurableObject {
       }
       case "savePerson": {
         const name = clean(m.name, 24);
-        if (!name) throw new Oops("A name is needed.");
+        if (!name) throw new Oops("لازم اسم.");
         this.sql.exec("UPDATE people SET name = ?, emoji = ?, nominee = ? WHERE id = ?", name, clean(m.emoji, 16), m.nominee ? 1 : 0, id);
         if (m.photo === null) this.sql.exec("UPDATE people SET photo = NULL, photo_v = 0 WHERE id = ?", id);
         else if (m.photo) {
           // JPEG only ("/9j/" is the JPEG signature in base64).
-          if (!/^\/9j\/[A-Za-z0-9+/]+=*$/.test(m.photo)) throw new Oops("That photo couldn't be used.");
+          if (!/^\/9j\/[A-Za-z0-9+/]+=*$/.test(m.photo)) throw new Oops("هالصورة ما زبطت.");
           this.sql.exec("UPDATE people SET photo = ?, photo_v = ? WHERE id = ?", m.photo, Date.now(), id);
         }
         if (!m.nominee && !this.rows("SELECT revealed FROM rounds WHERE id = ?", s.roundId)[0]?.revealed) this.sql.exec("DELETE FROM votes WHERE round_id = ? AND nominee = ?", s.roundId, id);
@@ -288,7 +302,7 @@ export class Game extends DurableObject {
         return;
       case "saveQuestion": {
         const text = clean(m.text, 160);
-        if (!text) throw new Oops("The question is empty.");
+        if (!text) throw new Oops("السؤال فاضي.");
         this.sql.exec("UPDATE questions SET text = ?, emoji = ? WHERE id = ?", text, clean(m.emoji, 16), id);
         this.sql.exec("UPDATE rounds SET text = ?, emoji = ? WHERE question_id = ?", text, clean(m.emoji, 16), id);
         this.cache = null;
@@ -297,7 +311,7 @@ export class Game extends DurableObject {
       case "deleteQuestion": this.sql.exec("DELETE FROM questions WHERE id = ?", id); return;
       case "clearQuestions": this.sql.exec("DELETE FROM questions"); return;
     }
-    throw new Oops("Unknown command.");
+    throw new Oops("أمر مو معروف.");
   }
 
   dropRound(id) {

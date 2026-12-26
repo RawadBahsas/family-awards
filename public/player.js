@@ -1,9 +1,27 @@
-import { $, $$, esc, plural, calm, avatar, finder, names, connect, hostControls, sound, confetti } from "/common.js";
+import { $, $$, esc, count, pick, calm, avatar, finder, names, connect, hostControls, sound, confetti } from "/common.js";
 import qrcode from "/qrcode.js";
 
 const tv = document.body.classList.contains("tv");
-const app = $("#app"), tabs = $("#tabs"), bar = $("#hostbar");
+const app = $("#app"), tabs = $("#tabs"), bar = $("#hostbar"), status = $("#status"), reactBar = $("#react");
+const EMOJI = ["😂", "🔥", "👏", "😱", "🍅", "💃"];
 let state, find, tab = "play", drawn = "", timers = [], revealing = null;
+
+// ---- the jokes ----
+const TICKER = ["ممنوع الزعل", "القرار نهائي ولا يقبل النقاش", "الرشاوي بعد اللعبة", "لجنة التحكيم مو محايدة أبداً", "ممنوع الاتصال بمحامي", "الأصوات سرية، الوجوه لأ", "الخسران بيجلي الصحون"];
+const VOTED = ["صوتك بالصندوق 🤫", "ولا كأنو شفنا شي 👀", "اختيار جريء 😏", "سرّك ببير 🕳️", "الله يستر عليك 🙈", "انكتب بالتاريخ 📜"];
+const POKES = ["آخ!", "شو بدك؟", "صوّتولي!", "لا تدقّوني 😤", "أنا بريء!", "هيهيهي", "وين الأكل؟", "مين حكى عني؟", "أنا الأحلى"];
+const WAITING = ["عم نعدّ الأصوات عالأصابع...", "مين يا ترى؟!", "امسكوا أعصابكم...", "لحظة الحقيقة..."];
+const QUIPS = {
+  all: ["إجماع عائلي! ولا حدا اعترض.", "بالإجماع. ما في مجال للاستئناف.", "كلكم متفقين؟ أول مرة بتصير!"],
+  tie: ["تعادل! بدها خناقة.", "تعادل! اقسموا اللقب بالنص.", "تعادل! حلّوها بينكم برا."],
+  close: ["عالشعرة! حدا يعيد العد.", "فرق صوت! في ريحة تزوير.", "كانت قريبة كتير!"],
+  win: ["بلا منافس تقريباً.", "العيلة حكت كلمتها.", "مبروك… أو الله يعين.", "كنا عارفين من الأول."],
+};
+function quip(r) {
+  const [first, second] = r.tally;
+  const kind = r.winners.length > 1 ? "tie" : first.votes === r.total && r.total > 1 ? "all" : second && first.votes - second.votes === 1 ? "close" : "win";
+  return pick(QUIPS[kind], r.id);
+}
 
 const net = connect(tv ? "tv" : "play", (s) => {
   const moved = state && (s.phase !== state.phase || s.round?.id !== state.round?.id);
@@ -12,9 +30,8 @@ const net = connect(tv ? "tv" : "play", (s) => {
   document.title = s.title;
   if (moved) tab = "play";
   draw();
-});
+}, fly);
 
-const joinUrl = location.host;
 function qr() {
   const q = qrcode(0, "M");
   q.addData(location.origin);
@@ -22,13 +39,12 @@ function qr() {
   return `<div class="qr">${q.createSvgTag({ scalable: true, margin: 2 })}</div>`;
 }
 const wait = (ms, fn) => timers.push(setTimeout(fn, ms));
-/** Results minus the one still being revealed, so the Winners tab can't spoil it. */
+/** Results minus the one still being revealed, so the winners tab can't spoil it. */
 const settled = () => state.results.filter((r) => r.id !== revealing);
 
 // ---- drawing ----
 function draw() {
-  const active = state.people.filter((p) => !p.gone);
-  const roster = active.map((p) => [p.id, p.name, p.emoji, p.photo, p.nominee].join()).join("|");
+  const roster = state.people.filter((p) => !p.gone).map((p) => [p.id, p.name, p.emoji, p.photo, p.nominee].join()).join("|");
   let key, view;
   if (tab === "winners") { key = `winners|${roster}|${JSON.stringify(settled())}`; view = winnersView; }
   else if (state.phase === "lobby") { key = `lobby|${roster}|${state.title}`; view = lobbyView; }
@@ -40,7 +56,7 @@ function draw() {
     const fresh = key.split("|")[0] !== drawn.split("|")[0] || key.startsWith("vote");
     timers.forEach(clearTimeout);
     timers = [];
-    $$(".confetti").forEach((c) => c.remove());
+    $$(".confetti, .fly").forEach((c) => c.remove());
     revealing = null;
     drawn = key;
     document.body.dataset.view = key.split("|")[0];
@@ -50,53 +66,61 @@ function draw() {
     if (fresh) scrollTo(0, 0);
   }
   if (view === voteView) patchVote();
-  if (view === lobbyView) patchLobby();
-  drawChrome();
+  if (view === lobbyView) $(".room").textContent = state.room ? `${count(state.room, "person")} هون` : "لسا ما حدا وصل";
+  drawDock(view);
 }
 
-function drawChrome() {
+function drawDock(view) {
+  status.hidden = view !== voteView;
+  if (!reactBar.innerHTML) reactBar.innerHTML = EMOJI.map((e) => `<button data-react="${e}" aria-label="ارمي ${e}">${e}</button>`).join("");
+  reactBar.hidden = tv || view === voteView || view === winnersView;
   tabs.hidden = tv || !settled().length;
   $$("button", tabs).forEach((b) => b.toggleAttribute("aria-current", b.dataset.tab === tab));
   const host = state.host && !tv;
   bar.hidden = !host;
   if (!host) return;
-  const waiting = state.phase === "voting" ? ` (${state.voted} in)` : "";
-  bar.innerHTML = hostControls(state).slice(0, 1).map((c, i) => `<button data-host="${i}">${c.label}${waiting}</button>`).join("") + `<a href="/admin">Host desk</a>`;
+  const [main] = hostControls(state);
+  const waiting = state.phase === "voting" ? ` (${state.voted})` : "";
+  bar.innerHTML = (main ? `<button data-host>${main.label}${waiting}</button>` : "") + `<a href="/admin">غرفة التحكم</a>`;
 }
+
+const ticker = () => {
+  const run = TICKER.map((t) => `<span>${t}</span>`).join("");
+  return `<div class="ticker" aria-hidden="true"><div>${run}${run}</div></div>`;
+};
 
 function lobbyView() {
   const people = state.people.filter((p) => p.nominee && !p.gone);
-  return `<div class="page lobby">
-    <div>
-      <h1 dir="auto">${esc(state.title)}</h1>
-      <p class="lead">${tv ? `Scan to join, or open <b>${esc(joinUrl)}</b>` : "You're in! The first question will pop up here when the game starts."}</p>
-      <p class="sub"><b class="room"></b></p>
-      <div class="crowd">${people.map((p) => `<figure>${avatar(p)}<figcaption dir="auto">${esc(p.name)}</figcaption></figure>`).join("")}</div>
+  return `${ticker()}<div class="page lobby">
+    <div class="hello">
+      <h1 class="logo" dir="auto">${esc(state.title)}</h1>
+      <p class="lead">${tv ? `صوّروا الكود، أو افتحوا <bdi dir="ltr"><b>${esc(location.host)}</b></bdi>` : "وصلتوا! أول سؤال بيطلع هون لحالو، بس تبلش اللعبة."}</p>
+      <p class="room"></p>
     </div>
     ${tv ? qr() : ""}
+    <div class="crowd">${people.map((p, i) => `<button class="pal" data-poke style="--i:${i}">${avatar(p)}<b dir="auto">${esc(p.name)}</b></button>`).join("")}</div>
   </div>${soundButton()}`;
 }
-function patchLobby() { $(".room").textContent = `${plural(state.room, "player")} here`; }
 
 function voteView() {
   const r = state.round;
   const list = state.people.filter((p) => p.nominee && !p.gone);
   return `<div class="page vote">
-    <div class="ask"><p class="num">Question ${r.n}</p>
-      <h1 dir="auto"><span class="qe">${esc(r.emoji)}</span> ${esc(r.text)}</h1></div>
+    <div class="ask"><p class="num">السؤال ${r.n}</p>
+      <h1 dir="auto">${esc(r.text)}</h1><span class="qe" aria-hidden="true">${esc(r.emoji)}</span></div>
     <div class="clock" hidden><i></i><b></b></div>
-    <div class="ballots ${list.length > 12 ? "many" : ""}">${list.map((p) => `<button class="ballot" data-vote="${p.id}" aria-pressed="false" ${tv ? "disabled" : ""}>${avatar(p)}<b dir="auto">${esc(p.name)}</b></button>`).join("")}</div>
-    <p class="status" role="status"></p>
-  </div>${tv ? `<div class="corner">${qr()}<span>${esc(joinUrl)}</span></div>` : ""}${soundButton()}`;
+    <div class="ballots ${list.length > 12 ? "many" : ""}">${list.map((p, i) => `<button class="ballot" style="--i:${i}" data-vote="${p.id}" aria-pressed="false" ${tv ? "disabled" : ""}>${avatar(p)}<b dir="auto">${esc(p.name)}</b></button>`).join("")}</div>
+  </div>${tv ? `<div class="corner">${qr()}<span dir="ltr">${esc(location.host)}</span></div>` : ""}${soundButton()}`;
 }
 function patchVote() {
   const open = state.phase === "voting";
   $(".vote").classList.toggle("shut", !open);
   $$("[data-vote]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.vote) === state.myVote)));
-  const count = `${state.voted} of ${state.room} voted`;
-  $(".status").innerHTML = !open ? "<b>Voting is closed.</b> The winner is coming up."
-    : tv ? `<b>${count}</b>`
-    : state.myVote ? `<b>You voted for <bdi>${esc(find(state.myVote).name)}</bdi>.</b> ${count}` : `<b>Tap a name to vote.</b> ${count}`;
+  const tally = state.voted && state.voted === state.room ? "الكل صوّت!" : `صوّت ${state.voted} من ${state.room}`;
+  status.innerHTML = !open ? "<b>سكّر الصندوق!</b><span>النتيجة جاية…</span>"
+    : tv ? `<b>${tally}</b>`
+    : state.myVote ? `<b>صوّتت لـ <bdi>${esc(find(state.myVote).name)}</bdi></b><span>${pick(VOTED, state.round.id + state.myVote)}</span><small>${tally}</small>`
+    : `<b>نقّي حدا واكبس عليه!</b><small>${tally}</small>`;
   tick();
 }
 function tick() {
@@ -105,8 +129,9 @@ function tick() {
   el.hidden = !state.endsAt;
   if (!state.endsAt) return;
   const left = Math.max(0, state.endsAt - net.now());
+  el.classList.toggle("hurry", left < 6000);
   $("i", el).style.transform = `scaleX(${Math.min(1, left / Math.max(1, state.endsAt - state.at))})`;
-  $("b", el).textContent = `${Math.ceil(left / 1000)}s`;
+  $("b", el).textContent = Math.ceil(left / 1000);
 }
 setInterval(tick, 250);
 
@@ -114,25 +139,40 @@ setInterval(tick, 250);
 function revealView() {
   const r = state.results.find((x) => x.id === state.round.id);
   if (!r) return "";
-  if (!r.total) return `<div class="page reveal"><p class="lead">${esc(r.emoji)} ${esc(r.title)}</p><h1>Nobody voted!</h1><p>This title stays up for grabs.</p></div>`;
+  const label = `<p class="prize" dir="auto">${esc(r.emoji)} ${esc(r.title)}</p>`;
+  if (!r.total) return `<div class="page reveal done">${label}<h1>ولا حدا صوّت!</h1><p class="lead">جبناء. اللقب بيضل بلا صاحب.</p></div>`;
   const place = (n) => r.tally.filter((t) => t.place === n);
   const column = (n) => {
     const at = place(n);
     if (!at.length) return "";
     return `<div class="step p${n}" data-place="${n}">
       <div class="faces">${at.slice(0, 3).map((t) => avatar(find(t.p))).join("")}</div>
-      <b dir="auto">${esc(at.length > 3 ? `${at.length}-way tie` : names(find, at.map((t) => t.p)))}</b>
-      <div class="block"><span>${n}</span><small>${plural(at[0].votes, "vote")}${at.length > 1 ? " each" : ""}</small></div>
+      <b dir="auto">${esc(at.length > 3 ? `${at.length} متعادلين` : names(find, at.map((t) => t.p)))}</b>
+      <div class="block"><span>${n}</span><small>${count(at[0].votes, "vote")}${at.length > 1 ? " لكل حدا" : ""}</small></div>
     </div>`;
   };
   const rest = r.tally.filter((t) => t.place > 3 || place(t.place).length > 3);
   return `<div class="page reveal">
-    <p class="lead" dir="auto">${esc(r.emoji)} ${esc(r.title)}</p>
-    <h1 class="who"><span class="drum">The votes are in...</span><span class="name" dir="auto">${esc(names(find, r.winners))}${r.winners.length > 1 ? "" : "!"}</span></h1>
-    <p class="sub">${r.winners.length > 1 ? "It's a tie. They share the title." : r.winners.length && r.tally[0].votes === r.total && r.total > 1 ? "Every single vote." : `${plural(r.tally[0].votes, "vote")} out of ${r.total}`}</p>
+    ${label}
+    <div class="who">
+      <div class="drum"><div class="slot"></div><h1>${pick(WAITING, r.id)}</h1></div>
+      <div class="name"><h1 dir="auto">${esc(names(find, r.winners))}!</h1><p>${quip(r)}</p></div>
+    </div>
     <div class="podium">${column(2)}${column(1)}${column(3)}</div>
-    ${rest.length ? `<ul class="rest">${rest.map((t) => `<li>${avatar(find(t.p), "s")}<span dir="auto">${esc(find(t.p).name)}</span><b>${t.votes}</b></li>`).join("")}</ul>` : ""}
+    ${rest.length ? `<ul class="rest">${rest.map((t) => `<li>${avatar(find(t.p), "s")}<span dir="auto">${esc(find(t.p).name)}</span><b>${count(t.votes, "vote")}</b></li>`).join("")}</ul>` : ""}
   </div>${soundButton()}`;
+}
+/** Shuffle through faces like a slot machine until the winner is up. */
+function shuffleFaces(box) {
+  const people = state.people.filter((p) => p.nominee && !p.gone);
+  let i = Math.floor(Math.random() * people.length);
+  const spin = () => {
+    if (!box.isConnected) return;
+    i = (i + 1 + Math.floor(Math.random() * (people.length - 1))) % people.length || 0;
+    box.innerHTML = avatar(people[i], "xl");
+    wait(120, spin);
+  };
+  if (people.length) spin();
 }
 revealView.after = () => {
   const box = $(".reveal");
@@ -142,12 +182,14 @@ revealView.after = () => {
   const finish = () => {
     steps.forEach((s) => s.classList.add("up"));
     box.classList.add("done");
+    $(".drum", box).remove();
     revealing = null;
   };
   if (calm || gone > 9000) return finish();
   revealing = state.round.id;
-  let t = 2200;
-  sound.drum(2.2);
+  shuffleFaces($(".slot", box));
+  let t = 2400;
+  sound.drum(2.4);
   steps.forEach((s, i) => {
     const last = i === steps.length - 1;
     if (last && i) { const from = t; wait(Math.max(0, from - 500 - gone), () => sound.drum(1.3)); t += 800; }
@@ -156,7 +198,8 @@ revealView.after = () => {
       if (!last) return sound.pop();
       finish();
       sound.fanfare();
-      confetti();
+      confetti(state.round.emoji || "🎉");
+      navigator.vibrate?.([60, 50, 160]);
       draw();
     });
     t += 1300;
@@ -168,23 +211,30 @@ const crown = `<svg class="crown" viewBox="0 0 64 44" aria-hidden="true"><path d
 function board(rows) {
   return `<ol class="board">${rows.map((s) => `<li>
     <span class="rank">${s.rank}</span>${avatar(find(s.p), "s")}<b dir="auto">${esc(find(s.p).name)}</b>
-    <span class="wins">${plural(s.wins, "win")}<small>${plural(s.votes, "vote")}</small></span></li>`).join("")}</ol>`;
+    <span class="wins">${count(s.wins, "title")}<small>${count(s.votes, "vote")}</small></span></li>`).join("")}</ol>`;
 }
 function winnersView() {
   const list = settled();
   const hiding = list.length !== state.results.length;
   return `<div class="page winners">
-    <h1>Winners so far</h1>
+    <h1>قاعة المشاهير</h1>
     <div class="cols"><section>
     ${[...list].reverse().map((r) => `<details class="win"><summary>
         <span class="faces">${r.winners.slice(0, 3).map((p) => avatar(find(p), "s")).join("") || avatar({ id: 0, name: "?", emoji: "🤷" }, "s")}</span>
-        <span><small dir="auto">${esc(r.emoji)} ${esc(r.title)}</small><b dir="auto">${esc(names(find, r.winners) || "No votes")}</b></span></summary>
+        <span><small dir="auto">${esc(r.emoji)} ${esc(r.title)}</small><b dir="auto">${esc(names(find, r.winners) || "ما حدا صوّت")}</b></span></summary>
         <ul class="bars">${r.tally.map((t) => `<li><span dir="auto">${esc(find(t.p).name)}</span><i style="--w:${t.votes / r.tally[0].votes}"></i><b>${t.votes}</b></li>`).join("")}</ul>
       </details>`).join("")}
-    </section>${hiding ? "" : `<section><h2>Most titles</h2>${board(state.awards.board)}</section>`}</div>
+    </section>${hiding ? "" : `<section><h2>مين معو ألقاب أكتر؟</h2>${board(state.awards.board)}</section>`}</div>
   </div>`;
 }
 
+const EXTRAS = {
+  votes: (x) => ["🗳️", "حب الجماهير", `${count(x.n, "vote")} بكل اللعبة`],
+  seconds: (x) => ["🥈", "لعنة المركز التاني", `${count(x.n, "time")} عالحافة وما زبطت`],
+  range: (x) => ["🎭", "بكل عرس إلو قرص", `أصوات بـ ${count(x.n, "question")}`],
+  closest: (x) => ["📸", "عالشعرة", x.n ? `الفرق ${count(x.n, "vote")} بس` : "تعادل كامل"],
+  landslide: (x) => ["🌊", "اكتساح", `${x.n} من أصل ${count(x.total, "vote")}`],
+};
 function awardsView() {
   const a = state.awards;
   const champs = a.champions;
@@ -192,29 +242,34 @@ function awardsView() {
   const chips = (s) => s.titles.map((t) => `<li dir="auto">${esc(t.emoji)} ${esc(t.title)}</li>`).join("");
   return `<div class="page awards">
     <div class="champ">
-      <p class="lead">And the family champion is…</p>
+      <p class="lead">تاج العيلة بيروح لـ...</p>
+      <div class="slot"></div>
       <div class="after">
         <div class="faces">${champs.slice(0, 3).map((p) => `<span class="crowned">${crown}${avatar(find(p), "xl")}</span>`).join("")}</div>
-        <h1 dir="auto">${esc(names(find, champs) || "Nobody yet")}</h1>
-        <p>${champs.length ? `${plural(titled[0].wins, "title")} out of ${plural(state.results.length, "question")}` : "No votes were cast."}</p>
+        <h1 dir="auto">${esc(names(find, champs) || "ولا حدا")}</h1>
+        <p>${champs.length ? `${count(titled[0].wins, "title")} من أصل ${count(state.results.length, "question")}` : "ما حدا صوّت أصلاً."}</p>
       </div>
     </div>
     <div class="after cols">
-      <section><h2>Most titles</h2>${board(a.board)}</section>
-      ${a.extras.length ? `<section><h2>Special mentions</h2><ul class="extras">${a.extras.map((x) => `<li><span class="big-e">${x.emoji}</span><div><small>${x.label}</small><b dir="auto">${esc(names(find, x.people))}</b><p>${x.title ? `<bdi>${esc(x.title)}</bdi><br>` : ""}${esc(x.detail)}</p></div></li>`).join("")}</ul></section>` : ""}
-      ${titled.length ? `<section class="cabinet"><h2>Trophy cabinet</h2><ul>${titled.map((s) => `<li>${avatar(find(s.p))}<div><b dir="auto">${esc(find(s.p).name)}</b><ul class="titles">${chips(s)}</ul></div></li>`).join("")}</ul></section>` : ""}
+      <section><h2>مين معو ألقاب أكتر؟</h2>${board(a.board)}</section>
+      ${a.extras.length ? `<section><h2>جوائز ترضية</h2><ul class="extras">${a.extras.map((x) => {
+        const [emoji, label, detail] = EXTRAS[x.key](x);
+        return `<li><span class="big-e">${emoji}</span><div><small>${label}</small><b dir="auto">${esc(names(find, x.people))}</b><p>${x.title ? `<bdi>${esc(x.title)}</bdi>: ` : ""}${detail}</p></div></li>`;
+      }).join("")}</ul></section>` : ""}
+      ${titled.length ? `<section class="cabinet"><h2>خزانة الألقاب</h2><ul>${titled.map((s) => `<li>${avatar(find(s.p))}<div><b dir="auto">${esc(find(s.p).name)}</b><ul class="titles">${chips(s)}</ul></div></li>`).join("")}</ul></section>` : ""}
     </div>
   </div>${soundButton()}`;
 }
 awardsView.after = () => {
   const box = $(".awards");
   const gone = net.now() - state.at;
+  const finish = () => { box.classList.add("done"); $(".slot", box).remove(); };
   if (tv) wait(Math.max(0, 12000 - gone), glide);
-  if (calm || gone > 6000) return box.classList.add("done");
-  sound.drum(2.8);
-  wait(Math.max(0, 2800 - gone), () => { box.classList.add("done"); sound.fanfare(); confetti(); });
+  if (calm || gone > 6000) return finish();
+  sound.drum(3.2);
+  shuffleFaces($(".slot", box));
+  wait(Math.max(0, 3200 - gone), () => { finish(); sound.fanfare(); confetti("👑"); });
 };
-
 /** Nobody can scroll the TV, so pan slowly through long results. */
 function glide() {
   const down = scrollY < 10;
@@ -223,15 +278,35 @@ function glide() {
 }
 
 // Only the TV plays sound: a roomful of phones drumming out of step is chaos.
-const soundButton = () => (tv && !sound.on ? `<button class="soundbtn" data-sound>Turn on sound</button>` : "");
+const soundButton = () => (tv && !sound.on ? `<button class="soundbtn" data-sound>شغّلوا الصوت</button>` : "");
+
+// ---- flying reactions ----
+function fly(emoji) {
+  if (calm || document.hidden || $$(".fly").length > 40 || state?.phase === "voting") return;
+  const el = document.createElement("span");
+  el.className = "fly";
+  el.textContent = emoji;
+  el.style.cssText = `left:${5 + Math.random() * 85}%;--x:${Math.random() * 120 - 60}px;--r:${Math.random() * 720 - 360}deg;--s:${0.8 + Math.random() * 0.9}`;
+  el.onanimationend = () => el.remove();
+  document.body.append(el);
+}
 
 // ---- taps ----
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || !state) return;
   const d = b.dataset;
-  if (d.vote) { if (state.phase === "voting") net.send({ t: "vote", id: Number(d.vote), round: state.round.id }); }
-  else if (d.tab) { tab = d.tab; draw(); scrollTo(0, 0); }
-  else if (d.host) { b.disabled = true; net.send(hostControls(state)[d.host].send); }
+  if (d.vote) {
+    if (state.phase !== "voting") return;
+    navigator.vibrate?.(25);
+    net.send({ t: "vote", id: Number(d.vote), round: state.round.id });
+  } else if (d.react) net.send({ t: "react", e: d.react });
+  else if ("poke" in d) {
+    b.dataset.say = pick(POKES, Math.random() * POKES.length);
+    b.classList.remove("poked");
+    void b.offsetWidth; // restart the jump
+    b.classList.add("poked");
+  } else if (d.tab) { tab = d.tab; draw(); scrollTo(0, 0); }
+  else if ("host" in d) { b.disabled = true; net.send(hostControls(state)[0].send); }
   else if ("sound" in d) { sound.enable(); sound.pop(); $$("[data-sound]").forEach((x) => x.remove()); }
 });
