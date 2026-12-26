@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { SEED_PEOPLE, SEED_QUESTIONS } from "./seed.js";
+import { SEED_PEOPLE, SEED_QUESTIONS, OLD_SAMPLES } from "./seed.js";
 import { scoreRound, computeAwards } from "./stats.js";
 
 export default {
@@ -29,10 +29,13 @@ const hash = async (s) =>
   [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))]
     .map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** Split pasted text into { emoji, text } lines, dropping list numbering and bullets. */
+// "[26/12, 22:35] Name: " or "26/12/2026, 22:35 - Name: ", as WhatsApp adds when messages are copied.
+const CHAT_STAMP = /^\u200e?(?:\[\d[^\]]*\]\s*|\d{1,2}\/\d{1,2}\/\d{2,4},[^-]{4,12}-\s*)[^:]{1,40}:\s*/;
+
+/** Split pasted text into { emoji, text } lines, dropping chat stamps, list numbering and bullets. */
 function parseLines(raw, max) {
   return String(raw ?? "").slice(0, 50_000).split("\n")
-    .map((line) => clean(line, max + 20).replace(/^(?:\d+[.)]|[-*•])\s*/, ""))
+    .map((line) => clean(line, max + 100).replace(CHAT_STAMP, "").replace(/^(?:\d+[.)]|[-*•])\s*/, ""))
     .map((line) => {
       const m = line.match(LEADING_EMOJI);
       return { emoji: m ? m[1] : "", text: (m ? line.slice(m[0].length) : line).slice(0, max) };
@@ -60,8 +63,17 @@ export class Game extends DurableObject {
     `);
     if (!this.get("seeded")) {
       for (const [name, emoji] of SEED_PEOPLE) this.sql.exec("INSERT INTO people (name, emoji) VALUES (?, ?)", name, emoji);
-      for (const [emoji, text] of SEED_QUESTIONS) this.sql.exec("INSERT INTO questions (text, emoji) VALUES (?, ?)", text, emoji);
       this.set("seeded", true);
+    }
+    if (!this.get("questionsV2")) {
+      // Runs once: swap the unplayed samples for the family's own list, leaving anything the host added.
+      ctx.storage.transactionSync(() => {
+        for (const text of OLD_SAMPLES) this.sql.exec("DELETE FROM questions WHERE text = ? AND id NOT IN (SELECT question_id FROM rounds)", text);
+        for (const [emoji, text] of SEED_QUESTIONS) {
+          if (!this.rows("SELECT 1 FROM questions WHERE text = ?", text).length) this.sql.exec("INSERT INTO questions (text, emoji) VALUES (?, ?)", text, emoji);
+        }
+        this.set("questionsV2", true);
+      });
     }
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }

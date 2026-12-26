@@ -96,7 +96,7 @@ function patchVote() {
   const count = `${state.voted} of ${state.room} voted`;
   $(".status").innerHTML = !open ? "<b>Voting is closed.</b> The winner is coming up."
     : tv ? `<b>${count}</b>`
-    : state.myVote ? `<b>You voted for ${esc(find(state.myVote).name)}.</b> ${count}` : `<b>Tap a name to vote.</b> ${count}`;
+    : state.myVote ? `<b>You voted for <bdi>${esc(find(state.myVote).name)}</bdi>.</b> ${count}` : `<b>Tap a name to vote.</b> ${count}`;
   tick();
 }
 function tick() {
@@ -201,7 +201,7 @@ function awardsView() {
     </div>
     <div class="after cols">
       <section><h2>Most titles</h2>${board(a.board)}</section>
-      ${a.extras.length ? `<section><h2>Special mentions</h2><ul class="extras">${a.extras.map((x) => `<li><span class="big-e">${x.emoji}</span><div><small>${x.label}</small><b dir="auto">${esc(names(find, x.people))}</b><p dir="auto">${esc(x.detail)}</p></div></li>`).join("")}</ul></section>` : ""}
+      ${a.extras.length ? `<section><h2>Special mentions</h2><ul class="extras">${a.extras.map((x) => `<li><span class="big-e">${x.emoji}</span><div><small>${x.label}</small><b dir="auto">${esc(names(find, x.people))}</b><p>${x.title ? `<bdi>${esc(x.title)}</bdi><br>` : ""}${esc(x.detail)}</p></div></li>`).join("")}</ul></section>` : ""}
       ${titled.length ? `<section class="cabinet"><h2>Trophy cabinet</h2><ul>${titled.map((s) => `<li>${avatar(find(s.p))}<div><b dir="auto">${esc(find(s.p).name)}</b><ul class="titles">${chips(s)}</ul></div></li>`).join("")}</ul></section>` : ""}
     </div>
   </div>${soundButton()}`;

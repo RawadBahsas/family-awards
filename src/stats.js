@@ -1,10 +1,11 @@
 // Pure scoring functions. A round is { id, text, emoji, votes: { personId: count } }.
 
-/** "Who is the most generous?" becomes "Most generous". */
+/** "Who is the most generous?" becomes "Most generous", and "مين اخف دم؟" becomes "اخف دم". */
 export function awardTitle(text) {
   const t = text
     .trim()
     .replace(/[?؟.!\s]+$/u, "")
+    .replace(/^مين\s+/u, "")
     .replace(/^who(?:\s+is|\s+are|['’]s)?\s+(?:the\s+)?/i, "");
   return t ? t[0].toUpperCase() + t.slice(1) : text;
 }
@@ -82,7 +83,7 @@ export function computeAwards(results) {
     const r = contested.reduce((a, b) => (gap(b) < gap(a) || (gap(b) === gap(a) && b.total > a.total) ? b : a));
     extras.push({
       key: "closest", emoji: "📸", label: "Photo finish", people: r.tally.filter((t) => t.place === 1 || (gap(r) && t.place === 2)).map((t) => t.p),
-      detail: gap(r) ? `${r.title}: decided by ${n(gap(r), "vote")}` : `${r.title}: a dead heat`,
+      title: r.title, detail: gap(r) ? `Decided by ${n(gap(r), "vote")}` : "A dead heat",
     });
   }
   if (played.length) {
@@ -91,7 +92,7 @@ export function computeAwards(results) {
     if (r.winners.length === 1) {
       extras.push({
         key: "landslide", emoji: "🌊", label: "Biggest landslide", people: r.winners,
-        detail: `${r.title}: ${r.tally[0].votes} of ${r.total} votes`,
+        title: r.title, detail: `${r.tally[0].votes} of ${r.total} votes`,
       });
     }
   }

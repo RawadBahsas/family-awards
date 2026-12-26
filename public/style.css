@@ -187,3 +187,5 @@ input:not([type=checkbox]):not([type=file]), textarea, select { width: 100%; bor
 dialog { border: 0; border-radius: 22px; padding: 1.3rem; width: min(94vw, 440px); margin: auto; background: var(--paper); color: var(--ink); } dialog::backdrop { background: #160620b3; }
 dialog form { display: grid; gap: .9rem; } .photo { display: flex; align-items: center; gap: 1rem; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* Arabic names keep their own reading order but line up with the English layout. */
+.board b, .win summary small, .win summary b, .bars span, .rest span { text-align: left; }

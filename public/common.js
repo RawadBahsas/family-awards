@@ -30,6 +30,7 @@ export const finder = (state) => {
 };
 export const names = (find, ids) => {
   const n = ids.map((id) => find(id).name);
+  if (n.length > 1 && n.every((x) => /^[\u0600-\u06ff]/.test(x))) return `${n.slice(0, -1).join("، ")} و${n.at(-1)}`;
   return n.length < 2 ? n.join("") : `${n.slice(0, -1).join(", ")} and ${n.at(-1)}`;
 };
 
