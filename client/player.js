@@ -298,7 +298,7 @@ function fly(emoji) {
   el.className = "fly";
   el.textContent = emoji;
   el.style.cssText = `left:${5 + Math.random() * 85}%;--x:${Math.random() * 120 - 60}px;--r:${Math.random() * 720 - 360}deg;--s:${0.8 + Math.random() * 0.9}`;
-  el.onanimationend = () => el.remove();
+  setTimeout(() => el.remove(), 2500);
   document.body.append(el);
 }
 
@@ -308,7 +308,7 @@ async function startSound() {
 // Some TV browsers allow sound without a tap. On the rest, any tap or remote button will do.
 if (tv) {
   startSound();
-  for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => { if (!sound.on) startSound(); });
+  for (const type of ["click", "keydown"]) addEventListener(type, () => { if (!sound.on) startSound(); });
 }
 
 // ---- taps ----

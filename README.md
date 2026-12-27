@@ -32,6 +32,7 @@ Forgot the PIN? Add a secret named `ADMIN_PIN` to the Worker in Cloudflare. It r
 - Each phone gets one vote per question and can change it until voting closes. A private browser window counts as another phone.
 - Individual votes are never sent to anyone's screen, including the host's.
 - Questions can be pasted straight from WhatsApp: the date and sender name are removed.
+- The player and TV screens run `public/app.js`, a build of `client/` that also works on old TV browsers (from about 2016). After changing `client/`, or `common.js`, `creatures.js` or `music.js` in `public/`, run `npm run build` and commit the result. TVs from before about 2021 get the simpler `public/old-tv.css`.
 - The screens are in Arabic. People without a photo get a cartoon creature (`public/creatures.js`).
 - Anyone with the link can join. Search engines are told not to list it.
 - "Clear all results" in Setup starts a new game and keeps your questions and family.

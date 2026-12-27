@@ -90,8 +90,8 @@ export const sound = {
     this.ctx ??= new AudioContext();
     this.effects ??= new Effects(this.ctx);
     // Without a tap, resume() can stay pending for ever.
-    await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
-    if (this.ctx.state !== "running") return false;
+    await Promise.race([this.ctx.resume?.(), new Promise((r) => setTimeout(r, 400))]);
+    if ((this.ctx.state ?? "running") !== "running") return false;
     if (!this.on) { this.on = true; this.apply(); }
     return true;
   },
@@ -120,11 +120,11 @@ export const sound = {
     if (name) {
       const track = await this.load(name).catch((e) => console.warn(e.message));
       if (!track || this.mode !== mode) return; // the game moved on while it loaded
-      if (changed && TRACKS[name].restart) track.el.currentTime = 0;
+      if (changed && TRACKS[name].restart && track.el.currentTime) track.el.currentTime = 0;
       const v = (this.level / 100) ** 1.5 * TRACKS[name].gain * loud;
       track.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.12);
       clearTimeout(track.pause);
-      if (v > 0) await track.el.play().catch(() => {}); else track.el.pause();
+      if (v > 0) await track.el.play()?.catch(() => {}); else track.el.pause();
     }
     for (const other of Object.keys(TRACKS)) this.load(other).catch(() => {}); // have the rest ready
   },

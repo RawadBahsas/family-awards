@@ -50,10 +50,13 @@ export const names = (find, ids) => {
   return n.length < 2 ? n.join("") : `${n.slice(0, -1).join("، ")} و${n.at(-1)}`;
 };
 
+// crypto.randomUUID is missing on phones and TVs from before 2021.
+const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => (b + 256).toString(16).slice(1)).join("");
+
 /** One random id per phone, so each phone gets one vote per question. */
 let device = store.get("device");
 function deviceId() {
-  if (!device) store.set("device", (device = crypto.randomUUID()));
+  if (!device) store.set("device", (device = randomId()));
   return device;
 }
 
