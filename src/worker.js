@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { SEED_PEOPLE, SEED_QUESTIONS, OLD_SAMPLES } from "./seed.js";
+import { SEED_PEOPLE, SEED_QUESTIONS, QUESTIONS_VERSION } from "./seed.js";
 import { scoreRound, computeAwards } from "./stats.js";
 
 export default {
@@ -62,14 +62,12 @@ export class Game extends DurableObject {
         round_id INTEGER NOT NULL, voter TEXT NOT NULL, nominee INTEGER NOT NULL, PRIMARY KEY (round_id, voter));
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY);
     `);
-    if (!this.get("questionsV2")) {
-      // Runs once: swap the unplayed samples for the family's own list, leaving anything the host added.
+    if (this.get("questionsVersion") !== QUESTIONS_VERSION) {
+      // Runs once per version. Finished results keep their own copy of the question, so they survive.
       ctx.storage.transactionSync(() => {
-        for (const text of OLD_SAMPLES) this.sql.exec("DELETE FROM questions WHERE text = ? AND id NOT IN (SELECT question_id FROM rounds)", text);
-        for (const [emoji, text] of SEED_QUESTIONS) {
-          if (!this.rows("SELECT 1 FROM questions WHERE text = ?", text).length) this.sql.exec("INSERT INTO questions (text, emoji) VALUES (?, ?)", text, emoji);
-        }
-        this.set("questionsV2", true);
+        this.sql.exec("DELETE FROM questions");
+        for (const [emoji, text] of SEED_QUESTIONS) this.sql.exec("INSERT INTO questions (text, emoji) VALUES (?, ?)", text, emoji);
+        this.set("questionsVersion", QUESTIONS_VERSION);
       });
     }
     if (!this.get("peopleV2")) {
