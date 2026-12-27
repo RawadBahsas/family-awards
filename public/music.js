@@ -80,77 +80,124 @@ class Effects {
   }
 }
 
+/**
+ * The music is one plain <audio> element that changes track, and nothing else: TVs often have a single media
+ * player, need a real tap or remote press before it starts, and may go silent if it's routed through Web Audio.
+ * The effects use Web Audio, and the music doesn't depend on them.
+ */
 export const sound = {
-  on: false,
+  on: false, // true once music has really started
   mode: "party",
   level: 60,
-  tracks: {},
-  /** Returns true if the browser lets sound start; most need one tap first. */
-  async enable() {
-    this.ctx ??= new AudioContext();
-    this.effects ??= new Effects(this.ctx);
-    // Without a tap, resume() can stay pending for ever.
-    await Promise.race([this.ctx.resume?.(), new Promise((r) => setTimeout(r, 400))]);
-    if ((this.ctx.state ?? "running") !== "running") return false;
-    if (!this.on) { this.on = true; this.apply(); }
-    return true;
+  blobs: {},
+  onstart() {},
+  ontrouble() {},
+
+  /** Call straight from a tap or key press: older browsers refuse play() if anything is awaited first. */
+  enable(tapped = false) {
+    try {
+      this.ctx ??= new AudioContext();
+      this.effects ??= new Effects(this.ctx);
+      this.ctx.resume?.()?.catch(() => {});
+    } catch (e) { console.warn("No sound effects:", e.message); }
+    this.tapped = tapped;
+    this.el ??= this.player();
+    if (this.on) return this.apply();
+    const name = MODES[this.mode][0] ?? "show";
+    if (this.track !== name) this.use(name);
+    this.el.volume = this.loudness();
+    this.start();
+    clearTimeout(this.watch);
+    if (tapped) this.watch = setTimeout(() => { if (!this.on) this.trouble(`waiting ${this.el.networkState}/${this.el.readyState}`); }, 8000);
   },
-  /** Load a track once, whole, so it loops and restarts without waiting for the network. */
-  load(name) {
-    return (this.tracks[name] ??= (async () => {
-      const res = await fetch(TRACKS[name].src);
-      if (!res.ok) throw new Error(`Couldn't load ${TRACKS[name].src}`);
-      const el = new Audio(URL.createObjectURL(await res.blob()));
-      el.loop = true;
-      const gain = this.ctx.createGain();
-      gain.gain.value = 0;
-      this.ctx.createMediaElementSource(el).connect(gain).connect(this.ctx.destination);
-      return { el, gain };
-    })().catch((e) => { delete this.tracks[name]; throw e; }));
+  player() {
+    const el = new Audio();
+    el.loop = true;
+    el.addEventListener("playing", () => {
+      if (this.on) return;
+      this.on = true;
+      clearTimeout(this.watch);
+      this.onstart();
+      this.apply();
+      // Have the other tracks in the browser's cache before the winner is up.
+      for (const t of Object.values(TRACKS)) fetch(t.src).then((r) => r.blob()).catch(() => {});
+    });
+    // Players that can't loop by themselves stop at the end instead.
+    el.addEventListener("ended", () => { el.currentTime = 0; this.start(); });
+    el.addEventListener("error", async () => {
+      const name = this.track, code = el.error?.code;
+      if (this.blobs[name]) return this.trouble(`error ${code}`);
+      // Some players can't stream it: hand over the whole file instead.
+      try {
+        this.blobs[name] = URL.createObjectURL(await (await fetch(TRACKS[name].src)).blob());
+        if (this.track !== name) return;
+        this.use(name);
+        if (!this.on || this.loudness()) this.start();
+      } catch { this.trouble(`download, error ${code}`); }
+    });
+    return el;
+  },
+  use(name) { this.track = name; this.el.src = this.blobs[name] ?? TRACKS[name].src; },
+  start() {
+    this.el.play()?.catch((e) => { if (e.name !== "AbortError" && e.name !== "NotSupportedError") this.trouble(e.name); });
+  },
+  trouble(why) {
+    console.warn("Music:", why);
+    if (this.tapped && !this.on) this.ontrouble(why);
+  },
+  loudness() {
+    const [name, loud] = MODES[this.mode];
+    return name ? Math.min(1, (this.level / 100) ** 1.5 * TRACKS[name].gain * loud) : 0;
+  },
+  /** Slide the volume to v over about a third of a second. */
+  ramp(v, then) {
+    clearInterval(this.sliding);
+    const el = this.el, from = el.volume;
+    let n = 0;
+    this.sliding = setInterval(() => {
+      n++;
+      el.volume = Math.max(0, Math.min(1, from + (v - from) * (n / 8)));
+      if (n < 8) return;
+      clearInterval(this.sliding);
+      then?.();
+    }, 40);
   },
   play(mode) {
     if (mode === this.mode) return;
     this.mode = mode;
-    if (this.on) this.apply(true);
+    if (this.on) this.apply();
   },
-  /** Bring the current mode's track up and fade the others out. */
-  async apply(changed = false) {
-    const mode = this.mode, [name, loud] = MODES[mode];
-    for (const other of Object.keys(this.tracks)) if (other !== name) this.fade(other);
-    if (name) {
-      const track = await this.load(name).catch((e) => console.warn(e.message));
-      if (!track || this.mode !== mode) return; // the game moved on while it loaded
-      if (changed && TRACKS[name].restart && track.el.currentTime) track.el.currentTime = 0;
-      const v = (this.level / 100) ** 1.5 * TRACKS[name].gain * loud;
-      track.gain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.12);
-      clearTimeout(track.pause);
-      if (v > 0) await track.el.play()?.catch(() => {}); else track.el.pause();
+  /** Make the player match the current mode and volume. */
+  apply() {
+    const el = this.el, [name] = MODES[this.mode], v = this.loudness();
+    if (!v) return this.ramp(0, () => el.pause());
+    if (this.track === name) {
+      if (el.paused) {
+        if (TRACKS[name].restart) el.currentTime = 0;
+        this.start();
+      }
+      return this.ramp(v);
     }
-    for (const other of Object.keys(TRACKS)) this.load(other).catch(() => {}); // have the rest ready
-  },
-  async fade(name) {
-    const track = await this.tracks[name]?.catch(() => null);
-    if (!track || MODES[this.mode][0] === name) return;
-    track.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
-    clearTimeout(track.pause);
-    track.pause = setTimeout(() => track.el.pause(), 700);
+    const swap = () => { this.use(name); el.volume = v; this.start(); };
+    if (el.paused) { clearInterval(this.sliding); swap(); } else this.ramp(0, swap);
   },
   volume(v) { this.level = v; if (this.on) this.apply(); },
-  drum(secs) { if (this.on) this.effects.roll(this.ctx.currentTime, secs); },
-  pop() { if (this.on) this.effects.pop(this.ctx.currentTime); },
-  winner() { this.play("win"); if (this.on) this.effects.cheer(this.ctx.currentTime); },
+
+  effect(run) { if (this.on && this.effects && (this.ctx.state ?? "running") === "running") run(this.effects, this.ctx.currentTime); },
+  drum(secs) { this.effect((fx, t) => fx.roll(t, secs)); },
+  pop() { this.effect((fx, t) => fx.pop(t)); },
+  winner() { this.play("win"); this.effect((fx, t) => fx.cheer(t)); },
   reaction(e) {
     const now = performance.now();
-    if (!this.on || now - (this.last ?? 0) < 90) return;
+    if (now - (this.last ?? 0) < 90) return;
     this.last = now;
-    this.effects.reaction(this.ctx.currentTime, e);
+    this.effect((fx, t) => fx.reaction(t, e));
   },
   /** A short tour for the host's phone: waiting, voting, drumroll, winner. */
   async demo() {
     const run = (this.tour = {});
-    this.mode = "off";
-    if (!(await this.enable())) return;
-    await Promise.all(Object.keys(TRACKS).map((n) => this.load(n))).catch(() => {});
+    this.mode = "party";
+    this.enable(true);
     for (const [mode, secs] of [["party", 14], ["sneaky", 10], ["off", 2.4], ["win", 12]]) {
       if (this.tour !== run) return;
       if (mode === "off") this.drum(2.4);

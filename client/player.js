@@ -302,13 +302,12 @@ function fly(emoji) {
   document.body.append(el);
 }
 
-async function startSound() {
-  if (await sound.enable()) $$("[data-sound]").forEach((x) => x.remove());
-}
 // Some TV browsers allow sound without a tap. On the rest, any tap or remote button will do.
 if (tv) {
-  startSound();
-  for (const type of ["click", "keydown"]) addEventListener(type, () => { if (!sound.on) startSound(); });
+  sound.onstart = () => $$("[data-sound]").forEach((x) => x.remove());
+  sound.ontrouble = (why) => $$("[data-sound]").forEach((x) => { x.textContent = `🔇 ما اشتغلت، جربوا كمان مرة (${why})`; });
+  sound.enable();
+  for (const type of ["click", "keydown"]) addEventListener(type, () => { if (!sound.on) sound.enable(true); });
 }
 
 // ---- taps ----
@@ -328,5 +327,4 @@ document.addEventListener("click", (e) => {
     b.classList.add("poked");
   } else if (d.tab) { tab = d.tab; draw(); scrollTo(0, 0); }
   else if ("host" in d) { b.disabled = true; net.send(hostControls(state)[0].send); }
-  else if ("sound" in d) startSound();
 });

@@ -5,6 +5,7 @@ import { scoreRound, computeAwards } from "./stats.js";
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/audio/")) return audio(request, env);
     if (url.pathname === "/ws") {
       if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
       const origin = request.headers.get("Origin");
@@ -16,6 +17,20 @@ export default {
     return env.GAME.get(env.GAME.idFromName("family")).fetch(request);
   },
 };
+
+/** TV media players ask for a file in pieces, which static assets don't support on their own. */
+async function audio(request, env) {
+  const file = await env.ASSETS.fetch(new URL(request.url));
+  if (!file.ok) return file;
+  const headers = { "Content-Type": "audio/mpeg", "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400" };
+  const body = await file.arrayBuffer(), size = body.byteLength;
+  const [, a, b] = request.headers.get("Range")?.match(/^bytes=(\d*)-(\d*)$/) ?? [];
+  if (!a && !b) return new Response(body, { headers });
+  const from = a ? Number(a) : Math.max(0, size - Number(b));
+  const to = a && b ? Math.min(Number(b), size - 1) : size - 1;
+  if (from > to) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  return new Response(body.slice(from, to + 1), { status: 206, headers: { ...headers, "Content-Range": `bytes ${from}-${to}/${size}` } });
+}
 
 const DEFAULT_SETTINGS = { title: "جوائز العيلة", timer: 0, music: 60 };
 const IDLE = { phase: "lobby", roundId: null, endsAt: null, at: 0 };
