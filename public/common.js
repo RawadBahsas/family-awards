@@ -130,27 +130,7 @@ export function nextQuestion(state) {
   return [...questions.slice(from), ...questions.slice(0, from)].find((q) => !q.played && q.id !== questionId) ?? null;
 }
 
-// ---- noise and confetti ----
-let audio;
-export const sound = {
-  on: false,
-  enable() { audio ??= new AudioContext(); audio.resume(); this.on = true; },
-  note(freq, at, len, type = "triangle", vol = 0.2) {
-    const o = audio.createOscillator(), g = audio.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, audio.currentTime + at);
-    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + at + len);
-    o.connect(g).connect(audio.destination);
-    o.start(audio.currentTime + at); o.stop(audio.currentTime + at + len);
-  },
-  drum(secs) {
-    if (!this.on) return;
-    for (let t = 0; t < secs; t += 0.055) this.note(90 + Math.random() * 25, t, 0.07, "square", 0.02 + 0.07 * (t / secs));
-  },
-  pop() { if (this.on) this.note(440, 0, 0.25); },
-  fanfare() { if (this.on) [[523, 0], [659, 0.13], [784, 0.26], [1047, 0.4]].forEach(([f, t]) => this.note(f, t, t === 0.4 ? 1.1 : 0.22, "triangle", 0.25)); },
-};
-
+// ---- confetti ----
 /** Confetti cannons from both sides, with a few of the question's own emoji mixed in. */
 export function confetti(emoji = "🎉") {
   if (calm) return;

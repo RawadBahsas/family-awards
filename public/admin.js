@@ -1,4 +1,5 @@
 import { $, $$, esc, count, store, toast, avatar, finder, connect, hostControls, nextQuestion } from "/common.js";
+import { sound } from "/music.js";
 import qrcode from "/qrcode.js";
 
 let state, find;
@@ -62,6 +63,8 @@ function drawSettings() {
     form.title.value = state.host.settings.title;
     form.timer.value = String(state.host.settings.timer);
   }
+  drawStyles();
+  if (document.activeElement !== $("#music")) $("#music").value = state.host.settings.music;
   $("#newpin").hidden = state.host.pinFixed;
   if (!$("#qr").innerHTML) {
     const q = qrcode(0, "M");
@@ -69,6 +72,27 @@ function drawSettings() {
     $("#qr").innerHTML = q.createSvgTag({ scalable: true, margin: 2 });
     $("#joinurl").textContent = location.host;
   }
+}
+
+const STYLES = {
+  quiz: ["🎤", "برنامج مسابقات", "نحاسيات وغروف متل برامج التلفزيون"],
+  detective: ["🕵️", "المحقق", "جاز وتسلل على رؤوس الأصابع"],
+  arcade: ["👾", "ألعاب أتاري", "إلكتروني سريع متل ألعاب زمان"],
+  arabic: ["🪘", "سهرة عربية", "إيقاع مقسوم وعود"],
+};
+let listening = null;
+function drawStyles() {
+  paint("#styles", Object.entries(STYLES).map(([id, [emoji, name, about]]) => `<li>
+    <button type="button" class="listen" data-listen="${id}" aria-label="${listening === id ? "وقّف" : "اسمع"} ${name}">${listening === id ? "■" : "▶"}</button>
+    <label class="check"><input type="radio" name="style" value="${id}" ${state.host.settings.style === id ? "checked" : ""}><span><b>${emoji} ${name}</b><small>${about}</small></span></label></li>`).join(""));
+}
+async function listen(id) {
+  const again = listening === id;
+  listening = again ? null : id;
+  drawStyles();
+  if (again) return sound.stop();
+  await sound.demo(id);
+  if (listening === id && !sound.tour) { listening = null; drawStyles(); }
 }
 
 // ---- dialogs ----
@@ -132,7 +156,8 @@ document.addEventListener("click", (e) => {
   if (d.sec) {
     $$("#sections button").forEach((x) => x.toggleAttribute("aria-current", x === b));
     for (const id of ["questions", "family", "settings"]) $(`#${id}`).hidden = id !== d.sec;
-  } else if (d.ctl) net.send(hostControls(state)[d.ctl].send);
+  } else if (d.listen) listen(d.listen);
+  else if (d.ctl) net.send(hostControls(state)[d.ctl].send);
   else if ("lobby" in d) {
     if (state.phase === "reveal" || !state.host.voted) net.send({ t: "lobby" });
     else ask("تلغي السؤال؟", "الأصوات بتنمسح والسؤال بيرجع عالقائمة.", "الغي السؤال", () => net.send({ t: "lobby" }));
@@ -153,6 +178,8 @@ document.addEventListener("click", (e) => {
     else navigator.clipboard.writeText(location.origin).then(() => toast("انتسخ الرابط."), () => toast(location.origin));
   }
 });
+$("#styles").addEventListener("change", (e) => net.send({ t: "settings", style: e.target.value }));
+$("#music").addEventListener("change", (e) => { net.send({ t: "settings", music: Number(e.target.value) }); e.target.blur(); });
 const onSubmit = (id, fn) => $(id).addEventListener("submit", (e) => { e.preventDefault(); fn(e.target); });
 onSubmit("#pinform", (f) => { net.send({ t: "pin", pin: f.pin.value }); f.reset(); });
 onSubmit("#newpin", (f) => { if (net.send({ t: "setpin", pin: f.pin.value })) toast("تغيّر الرقم السري."); f.reset(); });

@@ -1,4 +1,5 @@
-import { $, $$, esc, count, pick, calm, avatar, finder, names, connect, hostControls, sound, confetti } from "/common.js";
+import { $, $$, esc, count, pick, calm, avatar, finder, names, connect, hostControls, confetti } from "/common.js";
+import { sound } from "/music.js";
 import qrcode from "/qrcode.js";
 
 const tv = document.body.classList.contains("tv");
@@ -29,6 +30,13 @@ const net = connect(tv ? "tv" : "play", (s) => {
   find = finder(s);
   document.title = s.title;
   if (moved) tab = "play";
+  if (tv) {
+    if (s.music !== sound.level) sound.volume(s.music);
+    if (s.phase === "lobby") sound.play("party", 0, s.style);
+    if (s.phase === "voting") sound.play("sneaky", s.round.id, s.style);
+    if (s.phase === "closed") sound.play("tense");
+    if (s.style !== sound.style) sound.play(sound.mode, sound.round, s.style);
+  }
   draw();
 }, fly);
 
@@ -174,7 +182,7 @@ function shuffleFaces(box) {
 revealView.after = () => {
   const box = $(".reveal");
   const steps = $$(".step").sort((a, b) => b.dataset.place - a.dataset.place);
-  if (!steps.length) return;
+  if (!steps.length) return sound.play("party");
   const gone = net.now() - state.at;
   const finish = () => {
     steps.forEach((s) => s.classList.add("up"));
@@ -182,7 +190,8 @@ revealView.after = () => {
     $(".drum", box).remove();
     revealing = null;
   };
-  if (calm || gone > 9000) return finish();
+  if (calm || gone > 9000) { sound.play("party"); return finish(); }
+  sound.play("off");
   revealing = state.round.id;
   shuffleFaces($(".slot", box));
   let t = 2400;
@@ -195,6 +204,7 @@ revealView.after = () => {
       if (!last) return sound.pop();
       finish();
       sound.fanfare();
+      wait(2600, () => sound.play("party"));
       confetti(state.round.emoji || "🎉");
       navigator.vibrate?.([60, 50, 160]);
       draw();
@@ -262,10 +272,11 @@ awardsView.after = () => {
   const gone = net.now() - state.at;
   const finish = () => { box.classList.add("done"); $(".slot", box).remove(); };
   if (tv) wait(Math.max(0, 12000 - gone), glide);
-  if (calm || gone > 6000) return finish();
+  if (calm || gone > 6000) { sound.play("party"); return finish(); }
+  sound.play("off");
   sound.drum(3.2);
   shuffleFaces($(".slot", box));
-  wait(Math.max(0, 3200 - gone), () => { finish(); sound.fanfare(); confetti("👑"); });
+  wait(Math.max(0, 3200 - gone), () => { finish(); sound.fanfare(); confetti("👑"); wait(2600, () => sound.play("party")); });
 };
 /** Nobody can scroll the TV, so pan slowly through long results. */
 function glide() {
@@ -275,10 +286,11 @@ function glide() {
 }
 
 // Only the TV plays sound: a roomful of phones drumming out of step is chaos.
-const soundButton = () => (tv && !sound.on ? `<button class="soundbtn" data-sound>شغّلوا الصوت</button>` : "");
+const soundButton = () => (tv && !sound.on ? `<button class="soundbtn" data-sound>🔊 شغّلوا الموسيقى</button>` : "");
 
 // ---- flying reactions ----
 function fly(emoji) {
+  if (tv) sound.reaction(emoji);
   if (calm || document.hidden || $$(".fly").length > 40 || state?.phase === "voting") return;
   const el = document.createElement("span");
   el.className = "fly";
@@ -286,6 +298,15 @@ function fly(emoji) {
   el.style.cssText = `left:${5 + Math.random() * 85}%;--x:${Math.random() * 120 - 60}px;--r:${Math.random() * 720 - 360}deg;--s:${0.8 + Math.random() * 0.9}`;
   el.onanimationend = () => el.remove();
   document.body.append(el);
+}
+
+async function startSound() {
+  if (await sound.enable()) $$("[data-sound]").forEach((x) => x.remove());
+}
+// Some TV browsers allow sound without a tap. On the rest, any tap or remote button will do.
+if (tv) {
+  startSound();
+  for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => { if (!sound.on) startSound(); });
 }
 
 // ---- taps ----
@@ -305,5 +326,5 @@ document.addEventListener("click", (e) => {
     b.classList.add("poked");
   } else if (d.tab) { tab = d.tab; draw(); scrollTo(0, 0); }
   else if ("host" in d) { b.disabled = true; net.send(hostControls(state)[0].send); }
-  else if ("sound" in d) { sound.enable(); sound.pop(); $$("[data-sound]").forEach((x) => x.remove()); }
+  else if ("sound" in d) startSound();
 });
