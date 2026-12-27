@@ -29,11 +29,11 @@ function drawControl() {
   }[s.phase];
   let body = "";
   if (s.phase === "voting" || s.phase === "closed") {
-    body = `<h1 dir="auto">${esc(r.emoji)} ${esc(r.text)}</h1><p>${!s.room ? "ما حدا فاتح اللعبة لسا." : s.voted === s.room ? `الكل صوّت (${s.voted}).` : `صوّت ${s.voted} من ${s.room}.`}</p>`;
+    body = `<h1 dir="auto">${esc(r.emoji)} ${esc(r.text)}</h1><p>${!s.host.room ? "ما حدا فاتح اللعبة لسا." : s.host.voted === s.host.room ? `الكل صوّت (${s.host.voted}).` : `صوّت ${s.host.voted} من ${s.host.room}.`}</p>`;
   } else if (s.phase === "awards") body = `<h1>خلصت الحفلة</h1>`;
   else body = next ? `<h1 dir="auto"><small>الدور على</small> ${esc(next.emoji)} ${esc(next.text)}</h1>` : `<h1>خلصت كل الأسئلة</h1>`;
   const [main, ...others] = hostControls(s);
-  paint("#control", `<p class="phase ${s.phase}">${head}<span>${s.room ? `${count(s.room, "person")} هون` : "ما حدا هون"}</span></p>${body}
+  paint("#control", `<p class="phase ${s.phase}">${head}<span>${s.host.room ? `${count(s.host.room, "person")} هون` : "ما حدا هون"}</span></p>${body}
     <div class="btns">${main ? `<button class="big" data-ctl="0">${main.label}</button>` : ""}
     ${others.map((c, i) => `<button class="quiet" data-ctl="${i + 1}">${c.label}</button>`).join("")}
     ${s.phase === "lobby" ? "" : s.phase === "awards" ? "" : `<button class="quiet" data-lobby>${s.phase === "reveal" ? "ارجع للبداية" : "الغي السؤال"}</button>`}
@@ -134,13 +134,13 @@ document.addEventListener("click", (e) => {
     for (const id of ["questions", "family", "settings"]) $(`#${id}`).hidden = id !== d.sec;
   } else if (d.ctl) net.send(hostControls(state)[d.ctl].send);
   else if ("lobby" in d) {
-    if (state.phase === "reveal" || !state.voted) net.send({ t: "lobby" });
+    if (state.phase === "reveal" || !state.host.voted) net.send({ t: "lobby" });
     else ask("تلغي السؤال؟", "الأصوات بتنمسح والسؤال بيرجع عالقائمة.", "الغي السؤال", () => net.send({ t: "lobby" }));
   } else if (d.ask) {
     const id = Number(d.ask), q = state.host.questions.find((x) => x.id === id);
     const go = () => { net.send({ t: "ask", id }); scrollTo({ top: 0, behavior: "smooth" }); };
     if (q.played) ask("تعيد هالسؤال؟", "النتيجة القديمة بتنمسح.", "عيدو", go);
-    else if ((state.phase === "voting" || state.phase === "closed") && state.voted) ask("تنط عن السؤال الحالي؟", "لسا ما انكشفت نتيجتو، فأصواتو بتنمسح.", "نط عنو", go);
+    else if ((state.phase === "voting" || state.phase === "closed") && state.host.voted) ask("تنط عن السؤال الحالي؟", "لسا ما انكشفت نتيجتو، فأصواتو بتنمسح.", "نط عنو", go);
     else go();
   } else if (d.editq) editQuestion(state.host.questions.find((q) => q.id === Number(d.editq)));
   else if (d.editp) editPerson(find(Number(d.editp)));

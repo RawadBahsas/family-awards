@@ -357,12 +357,13 @@ export class Game extends DurableObject {
       round: round && { id: round.id, text: round.text, emoji: round.emoji, n: this.rows("SELECT COUNT(*) AS n FROM rounds WHERE id <= ?", round.id)[0].n },
       people: this.rows("SELECT id, name, emoji, nominee, photo_v, gone FROM people ORDER BY id")
         .map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, nominee: !!p.nominee, photo: p.photo_v, gone: !!p.gone })),
-      voted: votes.size,
-      room: new Set([...sockets.filter((c) => c.playing && c.me).map((c) => c.me), ...votes.keys()]).size,
       results,
       awards: computeAwards(results),
     };
     const hostOnly = {
+      // How many are here and how many have voted is for the host alone.
+      voted: votes.size,
+      room: new Set([...sockets.filter((c) => c.playing && c.me).map((c) => c.me), ...votes.keys()]).size,
       settings,
       pinFixed: !!this.env.ADMIN_PIN,
       questions: this.rows("SELECT q.id, q.text, q.emoji, EXISTS (SELECT 1 FROM rounds r WHERE r.question_id = q.id AND r.revealed = 1) AS played FROM questions q ORDER BY q.id"),

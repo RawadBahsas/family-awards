@@ -66,7 +66,6 @@ function draw() {
     if (fresh) scrollTo(0, 0);
   }
   if (view === voteView) patchVote();
-  if (view === lobbyView) $(".room").textContent = state.room ? `${count(state.room, "person")} هون` : "لسا ما حدا وصل";
   drawDock(view);
 }
 
@@ -80,7 +79,7 @@ function drawDock(view) {
   bar.hidden = !host;
   if (!host) return;
   const [main] = hostControls(state);
-  const waiting = state.phase === "voting" ? ` (${state.voted})` : "";
+  const waiting = state.phase === "voting" ? ` (${state.host.voted} من ${state.host.room})` : "";
   bar.innerHTML = (main ? `<button data-host>${main.label}${waiting}</button>` : "") + `<a href="/admin">غرفة التحكم</a>`;
 }
 
@@ -95,7 +94,6 @@ function lobbyView() {
     <div class="hello">
       <h1 class="logo" dir="auto">${esc(state.title)}</h1>
       <p class="lead">${tv ? `صوّروا الكود، أو افتحوا <bdi dir="ltr"><b>${esc(location.host)}</b></bdi>` : "وصلتوا! أول سؤال بيطلع هون لحالو، بس تبلش اللعبة."}</p>
-      <p class="room"></p>
     </div>
     ${tv ? qr() : ""}
     <div class="crowd">${people.map((p, i) => `<button class="pal" data-poke style="--i:${i}">${avatar(p)}<b dir="auto">${esc(p.name)}</b></button>`).join("")}</div>
@@ -116,11 +114,10 @@ function patchVote() {
   const open = state.phase === "voting";
   $(".vote").classList.toggle("shut", !open);
   $$("[data-vote]").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.vote) === state.myVote)));
-  const tally = state.voted && state.voted === state.room ? "الكل صوّت!" : `صوّت ${state.voted} من ${state.room}`;
   status.innerHTML = !open ? "<b>سكّر الصندوق!</b><span>النتيجة جاية…</span>"
-    : tv ? `<b>${tally}</b>`
-    : state.myVote ? `<b>صوّتت لـ <bdi>${esc(find(state.myVote).name)}</bdi></b><span>${pick(VOTED, state.round.id + state.myVote)}</span><small>${tally}</small>`
-    : `<b>نقّي حدا واكبس عليه!</b><small>${tally}</small>`;
+    : tv ? "<b>صوّتوا من موبايلاتكم!</b>"
+    : state.myVote ? `<b>صوّتت لـ <bdi>${esc(find(state.myVote).name)}</bdi></b><span>${pick(VOTED, state.round.id + state.myVote)}</span>`
+    : `<b>نقّي حدا واكبس عليه!</b>`;
   tick();
 }
 function tick() {
