@@ -47,7 +47,7 @@ function drawQuestions() {
   paint("#qlist", questions.map((q) => `<li class="${q.played ? "played" : ""} ${live && q.id === questionId ? "live" : ""}">
     <button class="text" data-editq="${q.id}" dir="auto">${esc(q.emoji)} ${esc(q.text)}${q.played ? "<small>خلص</small>" : ""}</button>
     <button data-ask="${q.id}" ${live && q.id === questionId ? "disabled" : ""}>${live && q.id === questionId ? "شغّال" : q.played ? "عيدو" : "اسأل"}</button></li>`).join("")
-    + (questions.length ? `<li class="foot"><button class="link" data-clearq>احذف كل الأسئلة</button></li>` : `<li class="foot">ما في أسئلة. الصقوا قائمتكم فوق.</li>`));
+    + (questions.length ? `<li class="foot"><button class="link" data-clearq>احذف كل الأسئلة</button></li>` : `<li class="foot"><button data-restoreq>رجّع الأسئلة</button></li>`));
 }
 
 function drawFamily() {
@@ -158,7 +158,8 @@ document.addEventListener("click", (e) => {
     else go();
   } else if (d.editq) editQuestion(state.host.questions.find((q) => q.id === Number(d.editq)));
   else if (d.editp) editPerson(find(Number(d.editp)));
-  else if ("clearq" in d) ask("تحذف كل الأسئلة؟", "القائمة بتفضى. النتايج القديمة بتضل.", "احذف الكل", () => net.send({ t: "clearQuestions" }));
+  else if ("clearq" in d) ask("تحذف كل الأسئلة؟", "القائمة بتفضى، وفيكم ترجعوها بعدين. النتايج القديمة بتضل.", "احذف الكل", () => net.send({ t: "clearQuestions" }));
+  else if ("restoreq" in d) net.send({ t: "restoreQuestions" });
   else if (b.id === "reset") ask("تمسح كل النتايج؟", "كل الأصوات والفايزين بيروحوا، وما في رجعة.", "امسح النتايج", () => net.send({ t: "reset" }));
   else if (b.id === "logout") { net.send({ t: "logout", token: store.get("token") }); store.set("token", null); }
   else if (b.id === "share") {

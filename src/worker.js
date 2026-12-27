@@ -70,6 +70,13 @@ export class Game extends DurableObject {
         this.set("questionsVersion", QUESTIONS_VERSION);
       });
     }
+    if (!this.get("emptyBankFilled")) {
+      // Runs once: the live question list was found empty on 27 Dec 2026. A list with anything in it is left alone.
+      ctx.storage.transactionSync(() => {
+        if (!this.rows("SELECT 1 FROM questions LIMIT 1").length) this.restoreQuestions();
+        this.set("emptyBankFilled", true);
+      });
+    }
     if (!this.get("peopleV2")) {
       // Runs once: make the family list exactly SEED_PEOPLE. Anyone already on it keeps their photo.
       ctx.storage.transactionSync(() => {
@@ -86,6 +93,14 @@ export class Game extends DurableObject {
   rows(q, ...args) { return this.sql.exec(q, ...args).toArray(); }
   get(key) { const r = this.rows("SELECT value FROM meta WHERE key = ?", key)[0]; return r ? JSON.parse(r.value) : null; }
   set(key, value) { this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", key, JSON.stringify(value)); }
+  /** Bring back the list as it was before "delete all", or the built-in one if there is no copy. */
+  restoreQuestions() {
+    const list = this.get("deletedQuestions") ?? SEED_QUESTIONS.map(([emoji, text]) => ({ emoji, text }));
+    for (const q of list) {
+      if (q.id) this.sql.exec("INSERT OR IGNORE INTO questions (id, text, emoji) VALUES (?, ?, ?)", q.id, q.text, q.emoji);
+      else this.sql.exec("INSERT INTO questions (text, emoji) VALUES (?, ?)", q.text, q.emoji);
+    }
+  }
   get stage() { return this.get("stage") ?? IDLE; }
   get settings() {
     const saved = { ...DEFAULT_SETTINGS, ...this.get("settings") };
@@ -308,7 +323,15 @@ export class Game extends DurableObject {
         return;
       }
       case "deleteQuestion": this.sql.exec("DELETE FROM questions WHERE id = ?", id); return;
-      case "clearQuestions": this.sql.exec("DELETE FROM questions"); return;
+      case "clearQuestions": {
+        const all = this.rows("SELECT id, text, emoji FROM questions ORDER BY id");
+        if (all.length) this.set("deletedQuestions", all);
+        this.sql.exec("DELETE FROM questions");
+        return;
+      }
+      case "restoreQuestions":
+        if (!this.rows("SELECT 1 FROM questions LIMIT 1").length) this.restoreQuestions();
+        return;
     }
     throw new Oops("أمر مو معروف.");
   }
