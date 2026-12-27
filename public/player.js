@@ -7,6 +7,8 @@ const app = $("#app"), tabs = $("#tabs"), bar = $("#hostbar"), status = $("#stat
 const EMOJI = ["😂", "🔥", "👏", "😱", "🍅", "💃"];
 let state, find, tab = "play", drawn = "", timers = [], revealing = null;
 
+const CREDIT = `<p class="credit" dir="ltr">Music: “Happy Happy Game Show”, “Local Forecast - Elevator” and “Winner Winner!” by Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Volume and endings adjusted.</p>`;
+
 // ---- the jokes ----
 const TICKER = ["ممنوع الزعل", "القرار نهائي ولا يقبل النقاش", "الرشاوي بعد اللعبة", "لجنة التحكيم مو محايدة أبداً", "ممنوع الاتصال بمحامي", "الأصوات سرية، الوجوه لأ", "الخسران بيجلي الصحون"];
 const VOTED = ["صوتك بالصندوق 🤫", "ولا كأنو شفنا شي 👀", "اختيار جريء 😏", "سرّك ببير 🕳️", "الله يستر عليك 🙈", "انكتب بالتاريخ 📜"];
@@ -32,10 +34,9 @@ const net = connect(tv ? "tv" : "play", (s) => {
   if (moved) tab = "play";
   if (tv) {
     if (s.music !== sound.level) sound.volume(s.music);
-    if (s.phase === "lobby") sound.play("party", 0, s.style);
-    if (s.phase === "voting") sound.play("sneaky", s.round.id, s.style);
+    if (s.phase === "lobby") sound.play("party");
+    if (s.phase === "voting") sound.play("sneaky");
     if (s.phase === "closed") sound.play("tense");
-    if (s.style !== sound.style) sound.play(sound.mode, sound.round, s.style);
   }
   draw();
 }, fly);
@@ -105,6 +106,7 @@ function lobbyView() {
     </div>
     ${tv ? qr() : ""}
     <div class="crowd">${people.map((p, i) => `<button class="pal" data-poke style="--i:${i}">${avatar(p)}<b dir="auto">${esc(p.name)}</b></button>`).join("")}</div>
+    ${CREDIT}
   </div>${soundButton()}`;
 }
 
@@ -203,8 +205,8 @@ revealView.after = () => {
       s.classList.add("up");
       if (!last) return sound.pop();
       finish();
-      sound.fanfare();
-      wait(2600, () => sound.play("party"));
+      sound.winner();
+      wait(20000, () => sound.play("party"));
       confetti(state.round.emoji || "🎉");
       navigator.vibrate?.([60, 50, 160]);
       draw();
@@ -272,11 +274,11 @@ awardsView.after = () => {
   const gone = net.now() - state.at;
   const finish = () => { box.classList.add("done"); $(".slot", box).remove(); };
   if (tv) wait(Math.max(0, 12000 - gone), glide);
-  if (calm || gone > 6000) { sound.play("party"); return finish(); }
+  if (calm || gone > 6000) { sound.play("win"); return finish(); }
   sound.play("off");
   sound.drum(3.2);
   shuffleFaces($(".slot", box));
-  wait(Math.max(0, 3200 - gone), () => { finish(); sound.fanfare(); confetti("👑"); wait(2600, () => sound.play("party")); });
+  wait(Math.max(0, 3200 - gone), () => { finish(); sound.winner(); confetti("👑"); });
 };
 /** Nobody can scroll the TV, so pan slowly through long results. */
 function glide() {

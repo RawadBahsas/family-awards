@@ -17,12 +17,11 @@ export default {
   },
 };
 
-const DEFAULT_SETTINGS = { title: "جوائز العيلة", timer: 0, music: 60, style: "quiz" };
+const DEFAULT_SETTINGS = { title: "جوائز العيلة", timer: 0, music: 60 };
 const IDLE = { phase: "lobby", roundId: null, endsAt: null, at: 0 };
 const MIN_PIN = 6;
 const MAX_TRIES = 5;
 const LOCK_MS = 5 * 60_000;
-const STYLES = ["quiz", "detective", "arcade", "arabic"]; // see public/music.js
 const REACTIONS = ["😂", "🔥", "👏", "😱", "🍅", "💃"];
 const LEADING_EMOJI = /^(\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*)\s*/u;
 
@@ -263,7 +262,6 @@ export class Game extends DurableObject {
         if ("title" in m) next.title = clean(m.title, 40) || DEFAULT_SETTINGS.title;
         if ("timer" in m) next.timer = Math.min(600, Math.max(0, Math.floor(Number(m.timer)) || 0));
         if ("music" in m) next.music = Math.min(100, Math.max(0, Math.floor(Number(m.music)) || 0));
-        if (STYLES.includes(m.style)) next.style = m.style;
         return this.set("settings", next);
       }
       case "setpin":
@@ -353,7 +351,6 @@ export class Game extends DurableObject {
       now: Date.now(),
       title: settings.title,
       music: settings.music,
-      style: settings.style,
       phase: s.phase,
       at: s.at,
       endsAt: s.phase === "voting" ? s.endsAt : null,

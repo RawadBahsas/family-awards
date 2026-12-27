@@ -40,3 +40,13 @@ Forgot the PIN? Add a secret named `ADMIN_PIN` to the Worker in Cloudflare. It r
 
     npm install
     npm run dev
+
+## Music credits
+
+By Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under
+[Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Volume and endings adjusted.
+Keep the credit line on the waiting screen: the licence requires it.
+
+- "Happy Happy Game Show" (`public/audio/show.mp3`)
+- "Local Forecast - Elevator" (`public/audio/think.mp3`)
+- "Winner Winner!" (`public/audio/win.mp3`)
