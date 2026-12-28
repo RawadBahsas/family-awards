@@ -90,6 +90,7 @@ export const sound = {
   level: 60,
   blobs: {},
   onstart() {},
+  log() {}, // the TV page writes these down
   ontrouble() {},
 
   /** Call straight from a tap or key press: older browsers refuse play() if anything is awaited first. */
@@ -119,17 +120,22 @@ export const sound = {
       this.apply();
       this.preload();
     });
+    for (const type of ["playing", "waiting", "stalled", "pause", "ended"]) el.addEventListener(type, () => this.log(type, this.where()));
+    setInterval(() => this.check(), 1000);
     el.addEventListener("ended", () => {
       el.currentTime = 0; // players that can't loop by themselves stop at the end instead
       this.start();
     });
     el.addEventListener("error", async () => {
       const name = this.track, code = el.error?.code;
+      this.log("error", `${code} ${this.where()}`);
+      if (this.fromMemory) return this.stream(); // some TVs can only play from an address
       if (this.blobs[name]) return this.trouble(`error ${code}`);
       // Some players can't stream it: hand over the whole file instead.
       try {
         this.blobs[name] = URL.createObjectURL(await (await fetch(TRACKS[name].src)).blob());
         if (this.track !== name) return;
+        this.streamOnly = false;
         this.use(name);
         if (!this.on || this.loudness()) this.start();
       } catch { this.trouble(`download, error ${code}`); }
@@ -137,15 +143,50 @@ export const sound = {
     return el;
   },
   free: false, // true once the photos are in, so the connection has room
-  /** Have the short winner clip ready. The long tracks stream when their turn comes: together they choke a TV's Wi-Fi. */
-  preload() {
+  /** Once the photos are in, bring both songs into memory, one after the other, so that they can't stop to load. */
+  async preload() {
     if (!this.on || !this.free || this.preloaded) return;
     this.preloaded = true;
-    fetch(TRACKS.zaffe.src).then((r) => r.blob()).catch(() => {});
+    for (const name of ["zaffe", "show"]) {
+      if (this.blobs[name]) continue;
+      try {
+        const r = await fetch(TRACKS[name].src);
+        if (!r.ok) throw new Error(r.status);
+        this.blobs[name] = URL.createObjectURL(await r.blob());
+        this.log("in memory", name);
+      } catch (e) { this.log("download failed", `${name} ${e.message}`); }
+    }
   },
-  use(name) { this.track = name; this.el.loop = true; this.el.src = this.blobs[name] ?? TRACKS[name].src; },
+  use(name) {
+    this.track = name;
+    this.fromMemory = !this.streamOnly && !!this.blobs[name];
+    this.el.loop = true;
+    this.el.src = this.fromMemory ? this.blobs[name] : TRACKS[name].src;
+    this.stuck = 0;
+  },
+  /** This player can't play from memory: go back to addresses for good. */
+  stream() {
+    this.streamOnly = true;
+    this.use(this.track);
+    this.start();
+  },
+  where() { return `${this.track}${this.fromMemory ? " (memory)" : ""} at ${this.el.currentTime.toFixed(1)}`; },
+  /** Every second: if music should be heard but isn't moving, get it going again. */
+  check() {
+    const el = this.el;
+    if (!this.on || !this.loudness() || MODES[this.mode][0] !== this.track) return;
+    if (!el.paused && el.currentTime !== this.last) { this.last = el.currentTime; this.stuck = 0; return; }
+    this.stuck++;
+    if (el.paused && this.stuck === 2) { this.log("restart", this.where()); this.start(); }
+    if (this.stuck < (this.fromMemory ? 3 : 5)) return;
+    this.log("stuck", this.where());
+    if (this.fromMemory) return this.stream();
+    this.use(this.track);
+    this.stuck = -5; // a slow connection needs longer than this to recover
+    this.start();
+  },
   start() {
-    this.el.play()?.catch((e) => { if (e.name !== "AbortError" && e.name !== "NotSupportedError") this.trouble(e.name); });
+    this.el.play()?.catch((e) => { this.log("refused", `${e.name} ${this.where()}`); if (e.name !== "AbortError" && e.name !== "NotSupportedError") this.trouble(e.name); });
   },
   trouble(why) {
     console.warn("Music:", why);
@@ -195,8 +236,8 @@ export const sound = {
   winner() { this.play("zaffe"); this.effect((fx, t) => fx.cheer(t)); },
   reaction(e) {
     const now = performance.now();
-    if (now - (this.last ?? 0) < 90) return;
-    this.last = now;
+    if (now - (this.reacted ?? 0) < 90) return;
+    this.reacted = now;
     this.effect((fx, t) => fx.reaction(t, e));
   },
   /** A short tour for the host's phone: background, drumroll, winner. */

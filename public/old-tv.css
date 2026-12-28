@@ -35,9 +35,8 @@ a { color: inherit; }
 
 /* lobby */
 .ticker { background: #ff3d8b; color: #2b1038; border: 3px solid #2b1038; border-width: 3px 0; font-weight: 700; overflow: hidden; white-space: nowrap; padding: .8vmin 0; margin: 2vmin -1vmin 0; transform: rotate(.7deg); }
-.ticker div { display: inline-block; animation: slide 38s linear infinite; }
+.ticker div { display: inline-block; }
 .ticker span:after { content: "✦"; margin: 0 2.5vmin; }
-@keyframes slide { to { transform: translateX(50%); } }
 .lobby { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; align-content: space-around; }
 .hello { flex: 1; margin-left: 6vmin; background: #fff7ea; border: 3px solid #2b1038; border-radius: 4vmin; box-shadow: 0 1vmin 0 #2b1038; padding: 3vmin; transform: rotate(-1.5deg); text-align: center; }
 .logo { font-size: 13vmin; line-height: 1.1; color: #ff3d8b; text-shadow: 2px 2px 0 #2b1038, -1px -1px 0 #2b1038, 1px -1px 0 #2b1038, -1px 1px 0 #2b1038, 3px 4px 0 #2b1038; }
@@ -60,8 +59,7 @@ a { color: inherit; }
 .shut .ballot { opacity: .5; }
 .clock { display: flex; align-items: center; background: #fff7ea; border: 3px solid #2b1038; border-radius: 9vmin; padding: .4vmin 2vmin; margin: 2.5vmin 0 0; }
 .clock i { flex: 1; height: 1.8vmin; border-radius: 1vmin; background: #ff3d8b; transform-origin: right; } .clock b { font: 400 4vmin/1 Lalezar; min-width: 7vmin; text-align: center; }
-.hurry { background: #ffd9e6; animation: shake .16s infinite; }
-@keyframes shake { 50% { transform: translate(2px, -2px) rotate(.7deg); } }
+.hurry { background: #ffd9e6; }
 
 /* reveal */
 .reveal { text-align: center; display: flex; flex-direction: column; align-items: center; }
@@ -69,7 +67,7 @@ a { color: inherit; }
 .who { position: relative; width: 100%; height: 34vmin; margin: 1.5vmin 0; }
 .drum, .name { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .drum h1 { font-size: 5vmin; }
-.slot { font-size: 18vmin; line-height: 1; height: 25vmin; display: flex; align-items: center; justify-content: center; animation: shake .13s infinite; }
+.slot { font-size: 18vmin; line-height: 1; height: 25vmin; display: flex; align-items: center; justify-content: center; }
 .name { visibility: hidden; } .done .name { visibility: visible; animation: land .6s cubic-bezier(.2, 1.7, .4, 1); }
 @keyframes land { from { transform: scale(.2) rotate(-12deg); opacity: 0; } }
 .name h1 { font-size: 15vmin; color: #ffc629; line-height: 1.15; max-width: 100%; } .name p { font-size: 1.2em; font-weight: 700; }

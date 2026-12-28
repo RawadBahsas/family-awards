@@ -10,6 +10,9 @@ export default {
       if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
       const origin = request.headers.get("Origin");
       if (origin && new URL(origin).host !== url.host) return new Response("Wrong origin", { status: 403 });
+    } else if (url.pathname === "/tv-report") {
+      const origin = request.headers.get("Origin");
+      if (request.method === "POST" && origin && new URL(origin).host !== url.host) return new Response("Wrong origin", { status: 403 });
     } else if (url.pathname !== "/photos" && !/^\/photo\/\d+(\/full)?$/.test(url.pathname)) {
       return new Response("Not found", { status: 404 });
     }
@@ -128,6 +131,17 @@ export class Game extends DurableObject {
   // ---- connections ----
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/tv-report") {
+      // How the page ran on the real TV (frame rate, music hiccups). The last 60 notes, nothing about people.
+      if (request.method !== "POST") return Response.json(this.get("tvReports") ?? []);
+      const text = await request.text();
+      if (text.length > 8000) return new Response("Too long", { status: 413 });
+      try {
+        const report = JSON.parse(text);
+        this.set("tvReports", [...(this.get("tvReports") ?? []), { at: new Date().toISOString(), ...report }].slice(-60));
+      } catch { return new Response("Not JSON", { status: 400 }); }
+      return new Response(null, { status: 204 });
+    }
     if (url.pathname === "/photos") {
       // Every small photo in one download: 21 separate ones took minutes to arrive on a real TV.
       const all = Object.fromEntries(this.rows("SELECT id, photo FROM people WHERE photo IS NOT NULL").map((p) => [p.id, p.photo]));

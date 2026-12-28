@@ -1,5 +1,6 @@
 import { $, $$, esc, count, pick, calm, album, loadAlbum, avatar, finder, names, connect, hostControls, confetti } from "/common.js";
 import { sound } from "/music.js";
+import { meter, note, watch, listen } from "./meter.js";
 import qrcode from "/qrcode.js";
 import { prepare, share } from "/share.js";
 
@@ -33,6 +34,7 @@ album.ready = () => {
     const p = find(Number(el.dataset.awaits));
     if (album.has(p.id)) el.outerHTML = avatar(p, el.className.replace(/^av ?/, ""));
   });
+  if (tv) note("photos ready");
   sound.free = true;
   sound.preload();
 };
@@ -83,6 +85,7 @@ function draw() {
     document.body.dataset.hue = state.round ? state.round.id % 6 : 0;
     app.innerHTML = view();
     view.after?.();
+    if (tv) watch(document.body.dataset.view);
     if (fresh) scrollTo(0, 0);
   }
   if (view === voteView) patchVote();
@@ -204,7 +207,7 @@ revealView.after = () => {
       if (!last) return sound.pop();
       finish();
       sound.winner();
-      confetti(state.round.emoji || "🎉", tv);
+      party(state.round.emoji || "🎉");
       navigator.vibrate?.([60, 50, 160]);
       draw();
     });
@@ -282,7 +285,7 @@ awardsView.after = () => {
   if (calm || gone > 6000) { sound.play("zaffe"); return finish(); }
   sound.play("off");
   sound.drum(3.2);
-  wait(Math.max(0, 3200 - gone), () => { finish(); sound.winner(); confetti("👑", tv); });
+  wait(Math.max(0, 3200 - gone), () => { finish(); sound.winner(); party("👑"); });
 };
 /** Nobody can scroll the TV, so move through long results a screen at a time, then start again. */
 function glide() {
@@ -294,10 +297,13 @@ function glide() {
 // Only the TV plays sound: a roomful of phones drumming out of step is chaos.
 const soundButton = () => (tv && !sound.on ? `<button class="soundbtn" data-sound>🔊 شغّلوا الموسيقى</button>` : "");
 
+/** Phones only: a full screen of confetti is the heaviest thing a TV would have to draw, just as the zaffe starts. */
+const party = (emoji) => { if (!tv) confetti(emoji); };
+
 // ---- flying reactions ----
 function fly(emoji) {
   if (tv) sound.reaction(emoji);
-  if (calm || document.hidden || $$(".fly").length > (tv ? 10 : 40) || state?.phase === "voting") return;
+  if (calm || meter.slow || document.hidden || $$(".fly").length > (tv ? 5 : 40) || state?.phase === "voting") return;
   const el = document.createElement("span");
   el.className = "fly";
   el.textContent = emoji;
@@ -308,6 +314,7 @@ function fly(emoji) {
 
 // Some TV browsers allow sound without a tap. On the rest, any tap or remote button will do.
 if (tv) {
+  listen();
   sound.onstart = () => $$("[data-sound]").forEach((x) => x.remove());
   sound.ontrouble = (why) => $$("[data-sound]").forEach((x) => { x.textContent = `🔇 ما اشتغلت، جربوا كمان مرة (${why})`; });
   sound.enable();

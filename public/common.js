@@ -35,7 +35,7 @@ export function toast(text) {
 
 // ---- people ----
 /** Photos downloaded together, for the player and TV screens. "on" stays false on the host desk, which loads them one by one. */
-export const album = { on: false, key: "", photos: {}, urls: {}, has: (id) => album.photos[id] || album.urls[id], ready() {} };
+export const album = { on: false, key: "", urls: {}, has: (id) => album.urls[id], ready() {} };
 /** Fetch all the photos in one go, and keep trying until they arrive. */
 export function loadAlbum(people) {
   const key = people.filter((p) => p.photo).map((p) => `${p.id}.${p.photo}`).join("-") || "none";
@@ -51,13 +51,24 @@ export function loadAlbum(people) {
     x.timeout = 60000;
     x.onload = () => {
       if (album.key !== key) return;
-      try { album.photos = JSON.parse(x.responseText); } catch { return tries < 1 ? again() : oneByOne(key, people); }
+      try { album.urls = blobs(JSON.parse(x.responseText)); } catch { return tries < 1 ? again() : oneByOne(key, people); }
       album.ready();
     };
     x.onerror = x.ontimeout = again;
     x.send();
   };
   go();
+}
+
+/** Turn { id: base64 } into { id: address }, so that the browser decodes each photo once and not on every screen. */
+function blobs(photos) {
+  const urls = {};
+  for (const id of Object.keys(photos)) {
+    const raw = atob(photos[id]), bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    urls[id] = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+  }
+  return urls;
 }
 
 /** If the single download is refused, fetch the photos separately, two at a time so the music keeps playing. */
@@ -78,9 +89,8 @@ function oneByOne(key, people) {
 export function avatar(p, cls = "") {
   if (!p) return "";
   if (album.on && p.photo) {
-    const jpeg = album.photos[p.id];
     if (!album.has(p.id)) return `<span class="av ${cls}" data-awaits="${p.id}" aria-hidden="true">${creature(p.id)}</span>`;
-    return `<span class="av solid c${p.id % 8} ${cls}" aria-hidden="true"><img src="${jpeg ? `data:image/jpeg;base64,${jpeg}` : album.urls[p.id]}" alt=""></span>`;
+    return `<span class="av solid c${p.id % 8} ${cls}" aria-hidden="true"><img src="${album.urls[p.id]}" alt=""></span>`;
   }
   if (!p.photo && !p.emoji) return `<span class="av ${cls}" aria-hidden="true">${creature(p.id)}</span>`;
   const inner = p.photo ? `<img src="/photo/${p.id}?v=${p.photo}" alt="">` : `<span>${esc(p.emoji)}</span>`;
@@ -179,14 +189,12 @@ export function nextQuestion(state) {
 }
 
 // ---- confetti ----
-/** Confetti cannons from both sides, with a few of the question's own emoji mixed in. "light" is for TVs: fewer pieces, drawn small and stretched. */
-export function confetti(emoji = "🎉", light = false) {
+/** Confetti cannons from both sides, with a few of the question's own emoji mixed in. */
+export function confetti(emoji = "🎉") {
   if (calm) return;
   const c = document.createElement("canvas");
   c.className = "confetti";
-  const scale = light ? 0.5 : 1;
-  c.width = innerWidth * scale; c.height = innerHeight * scale;
-  c.style.width = `${innerWidth}px`; c.style.height = `${innerHeight}px`;
+  c.width = innerWidth; c.height = innerHeight;
   document.body.append(c);
   const g = c.getContext("2d");
   // Drawing an emoji as text is slow, so draw it once and copy it.
@@ -194,7 +202,7 @@ export function confetti(emoji = "🎉", light = false) {
   stamp.width = stamp.height = 48;
   sg.font = "38px sans-serif"; sg.fillStyle = "#ffc629"; sg.textAlign = "center"; sg.fillText(emoji, 24, 38);
   const colours = ["#ffb81c", "#ff6f52", "#4fc3a1", "#86b3ff", "#f59ac4", "#c9e04f"];
-  const bits = Array.from({ length: light ? 60 : 150 }, (_, i) => ({
+  const bits = Array.from({ length: 150 }, (_, i) => ({
     x: innerWidth * (i % 2), y: innerHeight * 0.55, s: 5 + Math.random() * 7, a: Math.random() * 6, f: colours[i % 6], e: i % 7 === 0,
     vx: (i % 2 ? -1 : 1) * Math.random() * innerWidth * 0.95, vy: -innerHeight * (0.5 + Math.random() * 0.75),
   }));
@@ -206,7 +214,7 @@ export function confetti(emoji = "🎉", light = false) {
     g.clearRect(0, 0, c.width, c.height);
     for (const b of bits) {
       b.vy += innerHeight * 0.95 * dt; b.vx *= 1 - 1.1 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += 5 * dt;
-      g.save(); g.scale(scale, scale); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.f;
+      g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.f;
       if (b.e) g.drawImage(stamp, -b.s * 2, -b.s * 2, b.s * 4, b.s * 4); else g.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2);
        g.restore();
     }
