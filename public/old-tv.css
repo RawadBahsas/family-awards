@@ -98,11 +98,11 @@ a { color: inherit; }
 .champ h1 { font-size: 13vmin; color: #ffc629; line-height: 1.15; }
 .crowned { display: inline-flex; flex-direction: column; align-items: center; margin: 0 1.5vmin; } .crown { width: 13vmin; height: 9vmin; fill: #ffc629; stroke: #2b1038; stroke-width: 2; margin-bottom: -3vmin; position: relative; z-index: 1; transform: rotate(-8deg); }
 .crowned .av { width: 18vmin; height: 18vmin; font-size: 10vmin; animation: dance .5s ease-in-out infinite alternate; }
-.awards.done .cols { display: flex; justify-content: space-between; align-items: flex-start; } .cols section { width: 31%; } .cols h2 { color: #ffc629; }
-.board li, .cabinet > ul > li, .extras li { display: flex; align-items: center; padding: .7vmin 0; }
-.board b { flex: 1; margin: 0 1.5vmin; min-width: 0; word-wrap: break-word; } .rank { font: 400 3.8vmin/1 Lalezar; width: 5vmin; text-align: center; } .wins { text-align: left; font-weight: 700; line-height: 1.25; } .wins small { display: block; font-weight: 400; }
-.extras li, .cabinet > ul > li { align-items: flex-start; padding: 1vmin 0; } .big-e { font-size: 5vmin; line-height: 1.2; } .extras div, .cabinet div { flex: 1; min-width: 0; margin-right: 2vmin; } .extras small { display: block; color: #ffc629; font-weight: 700; }
-.titles { display: flex; flex-wrap: wrap; } .titles li { background: #4a2363; border-radius: 1.4vmin; padding: .4vmin 1.4vmin; margin: .5vmin 0 0 .8vmin; font-size: .9em; }
+.awards.done .cols { display: flex; justify-content: space-between; align-items: flex-start; } .cols section { width: 31%; } .cols .wide { width: 65%; } .cols h2 { color: #ffc629; }
+.board > li, .extras li { display: flex; align-items: center; padding: .7vmin 0; }
+.board > li > div { flex: 1; margin: 0 1.5vmin; min-width: 0; word-wrap: break-word; } .board .won { align-items: flex-start; padding: 1.2vmin 0; } .won b { font-size: 1.2em; } .rank { font: 400 3.8vmin/1 Lalezar; width: 5vmin; text-align: center; } .wins { text-align: left; font-weight: 700; line-height: 1.25; } .wins small { display: block; font-weight: 400; }
+.extras li { align-items: flex-start; padding: 1vmin 0; } .big-e { font-size: 5vmin; line-height: 1.2; } .extras div { flex: 1; min-width: 0; margin-right: 2vmin; } .extras small { display: block; color: #ffc629; font-weight: 700; }
+.titles { display: flex; flex-wrap: wrap; } .titles li { background: #ffe08a; color: #2b1038; border-radius: 1.4vmin; padding: .4vmin 1.4vmin; margin: .5vmin 0 0 .8vmin; font-size: .9em; }
 
 /* messages and the sound button */
 #dock { position: fixed; right: 0; bottom: 0; z-index: 5; }

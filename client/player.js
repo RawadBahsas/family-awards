@@ -217,9 +217,11 @@ revealView.after = () => {
 
 // ---- winners and awards ----
 const crown = `<svg class="crown" viewBox="0 0 64 44" aria-hidden="true"><path d="M8 34 3 8l15 11L32 2l14 17L61 8l-5 26z"/><rect x="8" y="37" width="48" height="6" rx="2"/></svg>`;
+/** Everyone in order of titles, each with the questions they won. */
 function board(rows) {
-  return `<ol class="board">${rows.map((s) => `<li>
-    <span class="rank">${s.rank}</span>${avatar(find(s.p), "s")}<b dir="auto">${esc(find(s.p).name)}</b>
+  return `<ol class="board">${rows.map((s) => `<li class="${s.wins ? "won" : ""}">
+    <span class="rank">${s.rank}</span>${avatar(find(s.p), s.wins ? "" : "s")}
+    <div><b dir="auto">${esc(find(s.p).name)}</b>${s.wins ? `<ul class="titles">${s.titles.map((t) => `<li dir="auto">${esc(t.emoji)} ${esc(t.title)}</li>`).join("")}</ul>` : ""}</div>
     <span class="wins">${count(s.wins, "title")}<small>${count(s.votes, "vote")}</small></span></li>`).join("")}</ol>`;
 }
 function winnersView() {
@@ -227,13 +229,13 @@ function winnersView() {
   const hiding = list.length !== state.results.length;
   return `<div class="page winners">
     <h1>قاعة المشاهير</h1>
-    <div class="cols"><section>
+    <div class="cols">${hiding ? "" : `<section><h2>مين ربح شو؟</h2>${board(state.awards.board)}</section>`}<section><h2>سؤال سؤال</h2>
     ${[...list].reverse().map((r) => `<details class="win"><summary>
         <span class="faces">${r.winners.slice(0, 3).map((p) => avatar(find(p), "s")).join("") || avatar({ id: 0, name: "?", emoji: "🤷" }, "s")}</span>
         <span><small dir="auto">${esc(r.emoji)} ${esc(r.title)}</small><b dir="auto">${esc(names(find, r.winners) || "ما حدا صوّت")}</b></span></summary>
         <ul class="bars">${r.tally.map((t) => `<li><span dir="auto">${esc(find(t.p).name)}</span><i style="--w:${t.votes / r.tally[0].votes}"></i><b>${t.votes}</b></li>`).join("")}</ul>
       </details>`).join("")}
-    </section>${hiding ? "" : `<section><h2>مين معو ألقاب أكتر؟</h2>${board(state.awards.board)}</section>`}</div>
+    </section></div>
   </div>`;
 }
 
@@ -248,7 +250,6 @@ function awardsView() {
   const a = state.awards;
   const champs = a.champions;
   const titled = a.board.filter((s) => s.wins);
-  const chips = (s) => s.titles.map((t) => `<li dir="auto">${esc(t.emoji)} ${esc(t.title)}</li>`).join("");
   return `<div class="page awards">
     <div class="champ">
       <p class="lead">تاج العيلة بيروح لـ...</p>
@@ -260,12 +261,11 @@ function awardsView() {
       </div>
     </div>
     <div class="after cols">
-      <section><h2>مين معو ألقاب أكتر؟</h2>${board(a.board)}</section>
+      <section class="wide"><h2>مين ربح شو؟</h2>${board(a.board)}</section>
       ${a.extras.length ? `<section><h2>جوائز ترضية</h2><ul class="extras">${a.extras.map((x) => {
         const [emoji, label, detail] = EXTRAS[x.key](x);
         return `<li><span class="big-e">${emoji}</span><div><small>${label}</small><b dir="auto">${esc(names(find, x.people))}</b><p>${x.title ? `<bdi>${esc(x.title)}</bdi>: ` : ""}${detail}</p></div></li>`;
       }).join("")}</ul></section>` : ""}
-      ${titled.length ? `<section class="cabinet"><h2>خزانة الألقاب</h2><ul>${titled.map((s) => `<li>${avatar(find(s.p))}<div><b dir="auto">${esc(find(s.p).name)}</b><ul class="titles">${chips(s)}</ul></div></li>`).join("")}</ul></section>` : ""}
     </div>
   </div>${soundButton()}`;
 }
@@ -280,11 +280,11 @@ awardsView.after = () => {
   shuffleFaces($(".slot", box));
   wait(Math.max(0, 3200 - gone), () => { finish(); sound.winner(); confetti("👑"); });
 };
-/** Nobody can scroll the TV, so pan slowly through long results. */
+/** Nobody can scroll the TV, so move through long results a screen at a time, then start again. */
 function glide() {
-  const down = scrollY < 10;
-  scrollTo({ top: down ? document.body.scrollHeight : 0, behavior: "smooth" });
-  wait(12000, glide);
+  const end = document.documentElement.scrollHeight - innerHeight;
+  scrollTo({ top: pageYOffset > end - 10 ? 0 : Math.min(end, pageYOffset + innerHeight * 0.7), behavior: "smooth" });
+  wait(8000, glide);
 }
 
 // Only the TV plays sound: a roomful of phones drumming out of step is chaos.
