@@ -1,6 +1,7 @@
 import { $, $$, esc, count, pick, calm, avatar, finder, names, connect, hostControls, confetti } from "/common.js";
 import { sound } from "/music.js";
 import qrcode from "/qrcode.js";
+import { prepare, share } from "/share.js";
 
 const tv = document.body.classList.contains("tv");
 const app = $("#app"), tabs = $("#tabs"), bar = $("#hostbar"), status = $("#status"), reactBar = $("#react");
@@ -216,6 +217,12 @@ revealView.after = () => {
 };
 
 // ---- winners and awards ----
+/** Phones only. The picture shows every result, so it waits until nothing is still being revealed. */
+const shareButton = () => {
+  if (tv || !state.results.length) return "";
+  prepare(state);
+  return `<button class="share" data-share>📤 ابعتوا النتايج عالواتساب</button>`;
+};
 const crown = `<svg class="crown" viewBox="0 0 64 44" aria-hidden="true"><path d="M8 34 3 8l15 11L32 2l14 17L61 8l-5 26z"/><rect x="8" y="37" width="48" height="6" rx="2"/></svg>`;
 /** Everyone in order of titles, each with the questions they won. */
 function board(rows) {
@@ -229,6 +236,7 @@ function winnersView() {
   const hiding = list.length !== state.results.length;
   return `<div class="page winners">
     <h1>قاعة المشاهير</h1>
+    ${hiding ? "" : shareButton()}
     <div class="cols">${hiding ? "" : `<section><h2>مين ربح شو؟</h2>${board(state.awards.board)}</section>`}<section><h2>سؤال سؤال</h2>
     ${[...list].reverse().map((r) => `<details class="win"><summary>
         <span class="faces">${r.winners.slice(0, 3).map((p) => avatar(find(p), "s")).join("") || avatar({ id: 0, name: "?", emoji: "🤷" }, "s")}</span>
@@ -258,6 +266,7 @@ function awardsView() {
         <div class="faces">${champs.slice(0, 3).map((p) => `<span class="crowned">${crown}${avatar(find(p), "xl")}</span>`).join("")}</div>
         <h1 dir="auto">${esc(names(find, champs) || "ولا حدا")}</h1>
         <p>${champs.length ? `${count(titled[0].wins, "title")} من أصل ${count(state.results.length, "question")}` : "ما حدا صوّت أصلاً."}</p>
+        ${shareButton()}
       </div>
     </div>
     <div class="after cols">
@@ -320,6 +329,7 @@ document.addEventListener("click", (e) => {
     navigator.vibrate?.(25);
     net.send({ t: "vote", id: Number(d.vote), round: state.round.id });
   } else if (d.react) net.send({ t: "react", e: d.react });
+  else if ("share" in d) share(state);
   else if ("poke" in d) {
     b.dataset.say = pick(POKES, Math.random() * POKES.length);
     b.classList.remove("poked");

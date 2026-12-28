@@ -1,6 +1,7 @@
 import { $, $$, esc, count, store, toast, avatar, finder, connect, hostControls, nextQuestion } from "/common.js";
 import { sound } from "/music.js";
 import qrcode from "/qrcode.js";
+import { prepare, share } from "/share.js";
 
 let state, find;
 const drawn = {};
@@ -34,7 +35,10 @@ function drawControl() {
   } else if (s.phase === "awards") body = `<h1>خلصت الحفلة</h1>`;
   else body = next ? `<h1 dir="auto"><small>الدور على</small> ${esc(next.emoji)} ${esc(next.text)}</h1>` : `<h1>خلصت كل الأسئلة</h1>`;
   const [main, ...others] = hostControls(s);
+  const done = s.phase === "awards" || (s.phase === "lobby" && s.results.length > 0);
+  if (done) prepare(s);
   paint("#control", `<p class="phase ${s.phase}">${head}<span>${s.host.room ? `${count(s.host.room, "person")} هون` : "ما حدا هون"}</span></p>${body}
+    ${done ? `<button class="share" data-share>📤 ابعتوا النتايج عالواتساب</button>` : ""}
     <div class="btns">${main ? `<button class="big" data-ctl="0">${main.label}</button>` : ""}
     ${others.map((c, i) => `<button class="quiet" data-ctl="${i + 1}">${c.label}</button>`).join("")}
     ${s.phase === "lobby" ? "" : s.phase === "awards" ? "" : `<button class="quiet" data-lobby>${s.phase === "reveal" ? "ارجع للبداية" : "الغي السؤال"}</button>`}
@@ -146,6 +150,7 @@ document.addEventListener("click", (e) => {
     $$("#sections button").forEach((x) => x.toggleAttribute("aria-current", x === b));
     for (const id of ["questions", "family", "settings"]) $(`#${id}`).hidden = id !== d.sec;
   } else if (b.id === "listen") listen();
+  else if ("share" in d) share(state);
   else if (d.ctl) net.send(hostControls(state)[d.ctl].send);
   else if ("lobby" in d) {
     if (state.phase === "reveal" || !state.host.voted) net.send({ t: "lobby" });

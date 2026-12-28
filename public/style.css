@@ -162,6 +162,8 @@ button:disabled { cursor: default; }
 .rank { font: 400 1.5rem/1 Lalezar; width: 1.4ch; text-align: center; }
 .wins { text-align: end; font-weight: 600; display: grid; line-height: 1.25; } .wins small { font-weight: 400; }
 
+.share { background: #25d366; color: #06260f; font-size: 1.1rem; min-height: 54px; border: var(--edge); box-shadow: var(--drop); } .page > .share { align-self: flex-start; }
+
 /* final awards */
 .champ { text-align: center; display: grid; gap: .8rem; padding: 1.2rem 0; justify-items: center; }
 .champ .lead { font: 400 1.9rem/1.3 Lalezar; }
