@@ -13,7 +13,7 @@ export default {
     } else if (url.pathname === "/tv-report") {
       const origin = request.headers.get("Origin");
       if (request.method === "POST" && origin && new URL(origin).host !== url.host) return new Response("Wrong origin", { status: 403 });
-    } else if (url.pathname !== "/photos" && !/^\/photo\/\d+(\/full)?$/.test(url.pathname)) {
+    } else if (url.pathname !== "/photos" && !/^\/photo\/\d+$/.test(url.pathname)) {
       return new Response("Not found", { status: 404 });
     }
     // One family, one game: every visitor talks to the same object.
@@ -80,7 +80,6 @@ export class Game extends DurableObject {
         round_id INTEGER NOT NULL, voter TEXT NOT NULL, nominee INTEGER NOT NULL, PRIMARY KEY (round_id, voter));
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY);
     `);
-    if (!this.rows("SELECT 1 FROM pragma_table_info('people') WHERE name = 'photo_full'").length) this.sql.exec("ALTER TABLE people ADD COLUMN photo_full TEXT");
     if (this.get("questionsVersion") !== QUESTIONS_VERSION) {
       // Runs once per version. Finished results keep their own copy of the question, so they survive.
       ctx.storage.transactionSync(() => {
@@ -148,9 +147,7 @@ export class Game extends DurableObject {
       return Response.json(all, { headers: { "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
     }
     if (url.pathname.startsWith("/photo/")) {
-      // "/photo/3" is a small square for lists; "/photo/3/full" is the whole picture, for photos added since it was kept.
-      const [, , id, full] = url.pathname.split("/");
-      const row = this.rows(`SELECT ${full ? "COALESCE(photo_full, photo)" : "photo"} AS photo FROM people WHERE id = ?`, Number(id))[0];
+      const row = this.rows("SELECT photo FROM people WHERE id = ?", Number(url.pathname.slice(7)))[0];
       if (!row?.photo) return new Response("Not found", { status: 404 });
       const bytes = Uint8Array.from(atob(row.photo), (c) => c.charCodeAt(0));
       return new Response(bytes, {
@@ -333,12 +330,11 @@ export class Game extends DurableObject {
         const name = clean(m.name, 24);
         if (!name) throw new Oops("لازم اسم.");
         this.sql.exec("UPDATE people SET name = ?, emoji = ?, nominee = ? WHERE id = ?", name, clean(m.emoji, 16), m.nominee ? 1 : 0, id);
-        if (m.photo === null) this.sql.exec("UPDATE people SET photo = NULL, photo_full = NULL, photo_v = 0 WHERE id = ?", id);
+        if (m.photo === null) this.sql.exec("UPDATE people SET photo = NULL, photo_v = 0 WHERE id = ?", id);
         else if (m.photo) {
           // JPEG only ("/9j/" is the JPEG signature in base64).
-          const jpeg = (v) => /^\/9j\/[A-Za-z0-9+/]+=*$/.test(v);
-          if (!jpeg(m.photo) || (m.photoFull && !jpeg(m.photoFull))) throw new Oops("هالصورة ما زبطت.");
-          this.sql.exec("UPDATE people SET photo = ?, photo_full = ?, photo_v = ? WHERE id = ?", m.photo, m.photoFull || null, Date.now(), id);
+          if (!/^\/9j\/[A-Za-z0-9+/]+=*$/.test(m.photo)) throw new Oops("هالصورة ما زبطت.");
+          this.sql.exec("UPDATE people SET photo = ?, photo_v = ? WHERE id = ?", m.photo, Date.now(), id);
         }
         if (!m.nominee && !this.rows("SELECT revealed FROM rounds WHERE id = ?", s.roundId)[0]?.revealed) this.sql.exec("DELETE FROM votes WHERE round_id = ? AND nominee = ?", s.roundId, id);
         return;

@@ -51,7 +51,7 @@ export function loadAlbum(people) {
     x.timeout = 60000;
     x.onload = () => {
       if (album.key !== key) return;
-      try { album.urls = blobs(JSON.parse(x.responseText)); } catch { return tries < 1 ? again() : oneByOne(key, people); }
+      try { album.urls = blobs(JSON.parse(x.responseText)); } catch { return again(); }
       album.ready();
     };
     x.onerror = x.ontimeout = again;
@@ -69,20 +69,6 @@ function blobs(photos) {
     urls[id] = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
   }
   return urls;
-}
-
-/** If the single download is refused, fetch the photos separately, two at a time so the music keeps playing. */
-function oneByOne(key, people) {
-  const left = people.filter((p) => p.photo);
-  const next = () => {
-    const p = left.shift();
-    if (!p || album.key !== key) return;
-    const url = `/photo/${p.id}?v=${p.photo}`, img = new Image();
-    img.onload = () => { album.urls[p.id] = url; album.ready(); next(); };
-    img.onerror = () => { p.tries = (p.tries || 0) + 1; if (p.tries < 5) left.push(p); setTimeout(next, 1000); };
-    img.src = url;
-  };
-  next(); next();
 }
 
 /** A photo if there is one, then the host's emoji, then a cartoon creature, which also stands in until the photo arrives. */

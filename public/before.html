@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!-- Temporary: the TV page exactly as it was on 28 December 2026 before the bigger-photo update (commit 00e7059), to compare on a real TV. Only the measuring script was added. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b1038">
+<meta name="robots" content="noindex">
+<title>جوائز العيلة</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/before/style.css" id="css">
+<script>
+  // TVs from before about 2021 can't draw the main design, so they get a simpler one.
+  if (!(window.CSS && CSS.supports && CSS.supports("inset", "0"))) document.getElementById("css").href = "/before/old-tv.css";
+  // If the game hasn't started after 12 seconds, say why on screen: a TV has no other way to tell us.
+  var problems = [];
+  window.onerror = function (message) { problems.push(message); };
+  setTimeout(function () {
+    if (document.body.getAttribute("data-view")) return;
+    var browser = (navigator.userAgent.match(/(Chrome|Safari|Version)\/[\d.]+/g) || []).join(" ");
+    document.getElementById("app").innerHTML = "<p class=loading dir=ltr></p>";
+    document.querySelector(".loading").textContent = "The game could not start. " + problems.slice(0, 2).join(" / ") + " (" + browser + ")";
+  }, 12000);
+</script>
+</head>
+<body class="tv">
+<div class="rays" aria-hidden="true"></div>
+<main id="app"><p class="loading">عم نفتح صندوق الأصوات…</p></main>
+<footer id="dock">
+  <p id="status" role="status" hidden></p>
+  <div id="react" hidden></div>
+  <nav id="tabs" hidden>
+    <button data-tab="play" aria-current="page">اللعبة</button>
+    <button data-tab="winners">الفايزين</button>
+  </nav>
+  <div id="hostbar" hidden></div>
+</footer>
+<div id="toast" role="alert"></div>
+<script>
+(function () {
+  var start = performance.now(), id = "before-" + Math.random().toString(36).slice(2, 6), log = [], timer, run = 0, player;
+  function note(text) {
+    log.push(((performance.now() - start) / 1000).toFixed(1) + " " + text);
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      var x = new XMLHttpRequest();
+      x.open("POST", "/tv-report");
+      x.setRequestHeader("Content-Type", "application/json");
+      x.send(JSON.stringify({ id: id, browser: navigator.userAgent, screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio, cores: navigator.hardwareConcurrency || 0, memory: navigator.deviceMemory || 0, slow: false, log: log.splice(0, 60) }));
+    }, 5000);
+  }
+  var Real = window.Audio;
+  window.Audio = function () {
+    var el = player = new Real();
+    ["playing", "waiting", "stalled", "pause", "ended", "error"].forEach(function (type) {
+      el.addEventListener(type, function () { note("music " + type + " " + el.src.split("/").pop() + " at " + el.currentTime.toFixed(1)); });
+    });
+    return el;
+  };
+  function watch(view) {
+    var mine = ++run, from = performance.now(), last = from, frames = 0, worst = 0;
+    requestAnimationFrame(function frame() {
+      var now = performance.now(), cut = mine !== run;
+      if (cut && now - from < 1000) return;
+      frames++; worst = Math.max(worst, now - last); last = now;
+      if (!cut && now - from < 4000) return requestAnimationFrame(frame);
+      note("screen " + view + " " + Math.round(frames / ((now - from) / 1000)) + " fps, longest freeze " + Math.round(worst) + " ms");
+    });
+  }
+  window.addEventListener("load", function () {
+    new MutationObserver(function () { watch(document.body.getAttribute("data-view")); }).observe(document.getElementById("app"), { childList: true });
+    if (document.body.getAttribute("data-view")) watch(document.body.getAttribute("data-view"));
+  });
+})();
+</script>
+<script src="/before/app.js"></script>
+</body>
+</html>
