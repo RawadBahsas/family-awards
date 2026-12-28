@@ -1,4 +1,4 @@
-import { $, $$, esc, count, pick, calm, avatar, finder, names, connect, hostControls, confetti } from "/common.js";
+import { $, $$, esc, count, pick, calm, album, loadAlbum, avatar, finder, names, connect, hostControls, confetti } from "/common.js";
 import { sound } from "/music.js";
 import qrcode from "/qrcode.js";
 import { prepare, share } from "/share.js";
@@ -27,10 +27,21 @@ function quip(r) {
   return pick(QUIPS[kind], r.id);
 }
 
+album.on = true;
+album.ready = () => {
+  $$("[data-awaits]").forEach((el) => {
+    const p = find(Number(el.dataset.awaits));
+    if (album.photos[p.id]) el.outerHTML = avatar(p, el.className.replace(/^av ?/, ""));
+  });
+  sound.free = true;
+  sound.preload();
+};
+
 const net = connect(tv ? "tv" : "play", (s) => {
   const moved = state && (s.phase !== state.phase || s.round?.id !== state.round?.id);
   state = s;
   find = finder(s);
+  loadAlbum(s.people);
   document.title = s.title;
   if (moved) tab = "play";
   if (tv) {
@@ -119,7 +130,7 @@ function voteView() {
       <h1 dir="auto">${esc(r.text)}</h1><span class="qe" aria-hidden="true">${esc(r.emoji)}</span></div>
     <div class="clock" hidden><i></i><b></b></div>
     <div class="ballots ${list.length > 12 ? "many" : ""}">${list.map((p, i) => `<button class="ballot" style="--i:${i}" data-vote="${p.id}" aria-pressed="false" ${tv ? "disabled" : ""}>${avatar(p)}<b dir="auto">${esc(p.name)}</b></button>`).join("")}</div>
-  </div>${tv ? `<div class="corner">${qr()}<span dir="ltr">${esc(location.host)}</span></div>` : ""}${soundButton()}`;
+  </div>${tv ? `<div class="corner">${qr()}<span dir="ltr">${esc(location.host).replace(".", "<br>.")}</span></div>` : ""}${soundButton()}`;
 }
 function patchVote() {
   const open = state.phase === "voting";
@@ -195,7 +206,7 @@ revealView.after = () => {
       finish();
       sound.winner("zaffe");
       wait(40000, () => sound.play("party")); // in case the zaffe never reports its end
-      confetti(state.round.emoji || "🎉");
+      confetti(state.round.emoji || "🎉", tv);
       navigator.vibrate?.([60, 50, 160]);
       draw();
     });
@@ -273,7 +284,7 @@ awardsView.after = () => {
   if (calm || gone > 6000) { sound.play("win"); return finish(); }
   sound.play("off");
   sound.drum(3.2);
-  wait(Math.max(0, 3200 - gone), () => { finish(); sound.winner("win"); confetti("👑"); });
+  wait(Math.max(0, 3200 - gone), () => { finish(); sound.winner("win"); confetti("👑", tv); });
 };
 /** Nobody can scroll the TV, so move through long results a screen at a time, then start again. */
 function glide() {
@@ -288,7 +299,7 @@ const soundButton = () => (tv && !sound.on ? `<button class="soundbtn" data-soun
 // ---- flying reactions ----
 function fly(emoji) {
   if (tv) sound.reaction(emoji);
-  if (calm || document.hidden || $$(".fly").length > 40 || state?.phase === "voting") return;
+  if (calm || document.hidden || $$(".fly").length > (tv ? 10 : 40) || state?.phase === "voting") return;
   const el = document.createElement("span");
   el.className = "fly";
   el.textContent = emoji;
@@ -304,15 +315,6 @@ if (tv) {
   sound.enable();
   for (const type of ["click", "keydown"]) addEventListener(type, () => { if (!sound.on) sound.enable(true); });
 }
-
-// ---- photos ----
-// A photo that didn't arrive is asked for again, up to three times.
-document.addEventListener("error", (e) => {
-  const img = e.target, tries = Number(img.dataset?.tries ?? 0);
-  if (img.tagName !== "IMG" || tries >= 3) return;
-  img.dataset.tries = tries + 1;
-  setTimeout(() => { img.src = `${img.src.split("&")[0]}&try=${tries + 1}`; }, 1000 * (tries + 1));
-}, true);
 
 // ---- taps ----
 document.addEventListener("click", (e) => {

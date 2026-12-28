@@ -10,7 +10,7 @@ export default {
       if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
       const origin = request.headers.get("Origin");
       if (origin && new URL(origin).host !== url.host) return new Response("Wrong origin", { status: 403 });
-    } else if (!/^\/photo\/\d+(\/full)?$/.test(url.pathname)) {
+    } else if (url.pathname !== "/photos" && !/^\/photo\/\d+(\/full)?$/.test(url.pathname)) {
       return new Response("Not found", { status: 404 });
     }
     // One family, one game: every visitor talks to the same object.
@@ -128,6 +128,11 @@ export class Game extends DurableObject {
   // ---- connections ----
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/photos") {
+      // Every small photo in one download: 21 separate ones took minutes to arrive on a real TV.
+      const all = Object.fromEntries(this.rows("SELECT id, photo FROM people WHERE photo IS NOT NULL").map((p) => [p.id, p.photo]));
+      return Response.json(all, { headers: { "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
+    }
     if (url.pathname.startsWith("/photo/")) {
       // "/photo/3" is a small square for lists; "/photo/3/full" is the whole picture, for photos added since it was kept.
       const [, , id, full] = url.pathname.split("/");

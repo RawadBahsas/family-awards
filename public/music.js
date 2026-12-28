@@ -119,8 +119,7 @@ export const sound = {
       clearTimeout(this.watch);
       this.onstart();
       this.apply();
-      // Have the other tracks in the browser's cache before the winner is up.
-      for (const t of Object.values(TRACKS)) fetch(t.src).then((r) => r.blob()).catch(() => {});
+      this.preload();
     });
     el.addEventListener("ended", () => {
       if (TRACKS[this.track].once) return this.play("party");
@@ -139,6 +138,13 @@ export const sound = {
       } catch { this.trouble(`download, error ${code}`); }
     });
     return el;
+  },
+  free: false, // true once the photos are in, so the connection has room
+  /** Have the short winner clip ready. The long tracks stream when their turn comes: together they choke a TV's Wi-Fi. */
+  preload() {
+    if (!this.on || !this.free || this.preloaded) return;
+    this.preloaded = true;
+    fetch(TRACKS.zaffe.src).then((r) => r.blob()).catch(() => {});
   },
   use(name) { this.track = name; this.el.loop = !TRACKS[name].once; this.el.src = this.blobs[name] ?? TRACKS[name].src; },
   start() {

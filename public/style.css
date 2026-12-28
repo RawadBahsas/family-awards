@@ -204,7 +204,7 @@ button:disabled { cursor: default; }
 .tv .logo { font-size: 13vmin; } .tv .crowd { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(10.5vmin, 1fr)); gap: 2vmin 1vmin; }
 .qr { background: #fff; border: var(--edge); border-radius: var(--r); padding: .4rem; width: 36vmin; } .qr svg, #qr svg { display: block; width: 100%; height: auto; }
 .tv .ask { margin-inline-end: 23vmin; min-height: 19vmin; padding-inline-end: 16vmin; display: grid; align-content: center; justify-items: start; } .tv .ask h1 { font-size: 7.5vmin; } .tv .qe { font-size: 11vmin; inset-inline-end: 2vmin; }
-.corner { position: fixed; top: 3vmin; inset-inline-end: 3vmin; text-align: center; font-weight: 600; display: grid; justify-items: center; gap: .2rem; } .corner .qr { width: 18vmin; } .corner span { font-size: .8em; max-width: 24vmin; overflow-wrap: anywhere; line-height: 1.15; }
+.corner { position: fixed; top: 3vmin; inset-inline-end: 3vmin; text-align: center; font-weight: 600; display: grid; justify-items: center; gap: .2rem; } .corner .qr { width: 18vmin; } .corner span { font-size: .62em; white-space: nowrap; line-height: 1.15; }
 .tv .ballots { grid-template-columns: repeat(auto-fit, minmax(24vmin, 1fr)); margin-top: 3vmin; } .tv .vote .av { --s: 15vmin; }
 .tv .many { grid-template-columns: repeat(7, 1fr); gap: 2vmin 1.4vmin; } .tv .vote .many .av { --s: 10vmin; }
 .tv .podium { max-width: 95vmin; min-height: 42vmin; } .tv .step { max-width: 28vmin; } .tv .who { min-height: 32vmin; } .tv .name h1 { font-size: 15vmin; }
