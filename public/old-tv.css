@@ -52,7 +52,7 @@ a { color: inherit; }
 .ask h1 { font-size: 7.5vmin; max-width: 100%; }
 .num { background: #2b1038; color: #fff7ea; font-weight: 700; border-radius: 9vmin; padding: 0 2vmin; font-size: .9em; }
 .qe { position: absolute; left: 2vmin; top: 0; bottom: 0; display: flex; align-items: center; font-size: 11vmin; line-height: 1; }
-.corner { position: fixed; top: 3vmin; left: 3vmin; width: 21vmin; text-align: center; font-weight: 700; } .corner .qr { width: 18vmin; margin: 0 auto .5vmin; } .corner span { display: block; font-size: .62em; white-space: nowrap; line-height: 1.15; }
+.corner { position: fixed; top: 3vmin; left: 3vmin; width: 21vmin; text-align: center; font-weight: 700; } .corner .qr { width: 18vmin; margin: 0 auto .5vmin; }
 .ballots { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 2.5vmin; }
 .ballot { width: 24vmin; margin: 1vmin; padding: 1.5vmin .5vmin; display: flex; flex-direction: column; align-items: center; line-height: 1.2; background: #fff7ea; border: 3px solid #2b1038; border-radius: 3vmin; box-shadow: 0 .7vmin 0 #2b1038; }
 .ballot .av { width: 15vmin; height: 15vmin; font-size: 8vmin; }
