@@ -31,7 +31,7 @@ album.on = true;
 album.ready = () => {
   $$("[data-awaits]").forEach((el) => {
     const p = find(Number(el.dataset.awaits));
-    if (album.photos[p.id]) el.outerHTML = avatar(p, el.className.replace(/^av ?/, ""));
+    if (album.has(p.id)) el.outerHTML = avatar(p, el.className.replace(/^av ?/, ""));
   });
   sound.free = true;
   sound.preload();

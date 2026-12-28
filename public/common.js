@@ -35,7 +35,7 @@ export function toast(text) {
 
 // ---- people ----
 /** Photos downloaded together, for the player and TV screens. "on" stays false on the host desk, which loads them one by one. */
-export const album = { on: false, key: "", photos: {}, ready() {} };
+export const album = { on: false, key: "", photos: {}, urls: {}, has: (id) => album.photos[id] || album.urls[id], ready() {} };
 /** Fetch all the photos in one go, and keep trying until they arrive. */
 export function loadAlbum(people) {
   const key = people.filter((p) => p.photo).map((p) => `${p.id}.${p.photo}`).join("-") || "none";
@@ -51,7 +51,7 @@ export function loadAlbum(people) {
     x.timeout = 60000;
     x.onload = () => {
       if (album.key !== key) return;
-      try { album.photos = JSON.parse(x.responseText); } catch { return again(); }
+      try { album.photos = JSON.parse(x.responseText); } catch { return tries < 1 ? again() : oneByOne(key, people); }
       album.ready();
     };
     x.onerror = x.ontimeout = again;
@@ -60,13 +60,27 @@ export function loadAlbum(people) {
   go();
 }
 
+/** If the single download is refused, fetch the photos separately, two at a time so the music keeps playing. */
+function oneByOne(key, people) {
+  const left = people.filter((p) => p.photo);
+  const next = () => {
+    const p = left.shift();
+    if (!p || album.key !== key) return;
+    const url = `/photo/${p.id}?v=${p.photo}`, img = new Image();
+    img.onload = () => { album.urls[p.id] = url; album.ready(); next(); };
+    img.onerror = () => { p.tries = (p.tries || 0) + 1; if (p.tries < 5) left.push(p); setTimeout(next, 1000); };
+    img.src = url;
+  };
+  next(); next();
+}
+
 /** A photo if there is one, then the host's emoji, then a cartoon creature, which also stands in until the photo arrives. */
 export function avatar(p, cls = "") {
   if (!p) return "";
   if (album.on && p.photo) {
     const jpeg = album.photos[p.id];
-    if (!jpeg) return `<span class="av ${cls}" data-awaits="${p.id}" aria-hidden="true">${creature(p.id)}</span>`;
-    return `<span class="av solid c${p.id % 8} ${cls}" aria-hidden="true"><img src="data:image/jpeg;base64,${jpeg}" alt=""></span>`;
+    if (!album.has(p.id)) return `<span class="av ${cls}" data-awaits="${p.id}" aria-hidden="true">${creature(p.id)}</span>`;
+    return `<span class="av solid c${p.id % 8} ${cls}" aria-hidden="true"><img src="${jpeg ? `data:image/jpeg;base64,${jpeg}` : album.urls[p.id]}" alt=""></span>`;
   }
   if (!p.photo && !p.emoji) return `<span class="av ${cls}" aria-hidden="true">${creature(p.id)}</span>`;
   const inner = p.photo ? `<img src="/photo/${p.id}?v=${p.photo}" alt="">` : `<span>${esc(p.emoji)}</span>`;
