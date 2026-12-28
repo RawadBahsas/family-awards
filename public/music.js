@@ -3,10 +3,11 @@
 const TRACKS = {
   show: { src: "/audio/show.mp3", gain: 1 }, // lobby and between questions
   think: { src: "/audio/think.mp3", gain: 1.2 }, // while people vote
-  win: { src: "/audio/win.mp3", gain: 1, restart: true }, // winners and the final awards
+  win: { src: "/audio/win.mp3", gain: 1, restart: true }, // the final awards
+  zaffe: { src: "/audio/zaffe.mp3", gain: 1, restart: true, once: true }, // each question's winner
 };
 // Which track each moment of the game gets, and how loud. "off" leaves room for the drumroll.
-const MODES = { party: ["show", 1], sneaky: ["think", 1], tense: ["think", 0.45], win: ["win", 1], off: [null, 0] };
+const MODES = { party: ["show", 1], sneaky: ["think", 1], tense: ["think", 0.45], win: ["win", 1], zaffe: ["zaffe", 1], off: [null, 0] };
 
 /** Drumroll, crash, applause and reaction noises. */
 class Effects {
@@ -112,7 +113,6 @@ export const sound = {
   },
   player() {
     const el = new Audio();
-    el.loop = true;
     el.addEventListener("playing", () => {
       if (this.on) return;
       this.on = true;
@@ -122,8 +122,11 @@ export const sound = {
       // Have the other tracks in the browser's cache before the winner is up.
       for (const t of Object.values(TRACKS)) fetch(t.src).then((r) => r.blob()).catch(() => {});
     });
-    // Players that can't loop by themselves stop at the end instead.
-    el.addEventListener("ended", () => { el.currentTime = 0; this.start(); });
+    el.addEventListener("ended", () => {
+      if (TRACKS[this.track].once) return this.play("party");
+      el.currentTime = 0; // players that can't loop by themselves stop at the end instead
+      this.start();
+    });
     el.addEventListener("error", async () => {
       const name = this.track, code = el.error?.code;
       if (this.blobs[name]) return this.trouble(`error ${code}`);
@@ -137,7 +140,7 @@ export const sound = {
     });
     return el;
   },
-  use(name) { this.track = name; this.el.src = this.blobs[name] ?? TRACKS[name].src; },
+  use(name) { this.track = name; this.el.loop = !TRACKS[name].once; this.el.src = this.blobs[name] ?? TRACKS[name].src; },
   start() {
     this.el.play()?.catch((e) => { if (e.name !== "AbortError" && e.name !== "NotSupportedError") this.trouble(e.name); });
   },
@@ -186,7 +189,8 @@ export const sound = {
   effect(run) { if (this.on && this.effects && (this.ctx.state ?? "running") === "running") run(this.effects, this.ctx.currentTime); },
   drum(secs) { this.effect((fx, t) => fx.roll(t, secs)); },
   pop() { this.effect((fx, t) => fx.pop(t)); },
-  winner() { this.play("win"); this.effect((fx, t) => fx.cheer(t)); },
+  /** The big moment: "zaffe" for a question's winner, "win" for the final awards. */
+  winner(song) { this.play(song); this.effect((fx, t) => fx.cheer(t)); },
   reaction(e) {
     const now = performance.now();
     if (now - (this.last ?? 0) < 90) return;
@@ -198,10 +202,10 @@ export const sound = {
     const run = (this.tour = {});
     this.mode = "party";
     this.enable(true);
-    for (const [mode, secs] of [["party", 14], ["sneaky", 10], ["off", 2.4], ["win", 12]]) {
+    for (const [mode, secs] of [["party", 14], ["sneaky", 10], ["off", 2.4], ["zaffe", 12]]) {
       if (this.tour !== run) return;
       if (mode === "off") this.drum(2.4);
-      if (mode === "win") this.winner(); else this.play(mode);
+      if (mode === "zaffe") this.winner(mode); else this.play(mode);
       await new Promise((r) => { run.next = r; setTimeout(r, secs * 1000); });
     }
     if (this.tour === run) this.stop();

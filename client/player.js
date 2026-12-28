@@ -205,7 +205,7 @@ revealView.after = () => {
       s.classList.add("up");
       if (!last) return sound.pop();
       finish();
-      sound.winner();
+      sound.winner("zaffe");
       wait(20000, () => sound.play("party"));
       confetti(state.round.emoji || "🎉");
       navigator.vibrate?.([60, 50, 160]);
@@ -278,7 +278,7 @@ awardsView.after = () => {
   sound.play("off");
   sound.drum(3.2);
   shuffleFaces($(".slot", box));
-  wait(Math.max(0, 3200 - gone), () => { finish(); sound.winner(); confetti("👑"); });
+  wait(Math.max(0, 3200 - gone), () => { finish(); sound.winner("win"); confetti("👑"); });
 };
 /** Nobody can scroll the TV, so move through long results a screen at a time, then start again. */
 function glide() {
