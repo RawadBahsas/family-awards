@@ -51,3 +51,7 @@ Keep the credit line on the waiting screen: the licence requires it.
 - "Happy Happy Game Show" (`public/audio/show.mp3`)
 - "Local Forecast - Elevator" (`public/audio/think.mp3`)
 - "Winner Winner!" (`public/audio/win.mp3`)
+
+The winner clip (`public/audio/zaffe.mp3`) is "[Egyptian Mizmar at Wedding](https://archive.org/details/EgyptianMizmarAtWedding)"
+by krezk, from 0:35 to the end, licensed under [CC BY-NC-SA 2.5 CA](https://creativecommons.org/licenses/by-nc-sa/2.5/ca/):
+non-commercial use only, with credit, and the trimmed clip carries the same licence.
