@@ -160,54 +160,20 @@ function revealView() {
     </div>`;
   };
   const rest = r.tally.filter((t) => t.place > 3 || place(t.place).length > 3);
-  return `<div class="page reveal duel">
+  return `<div class="page reveal">
+    ${label}
     <div class="who">
-      <div class="drum"><div class="slot"></div><h1>${pick(WAITING, r.id)}</h1></div>
-      <div class="name ${r.winners.length > 1 ? "tied" : ""}">${heroes(r.winners)}<h1 dir="auto">${esc(names(find, r.winners))}!</h1><p>${quip(r)}</p></div>
+      <div class="drum"><div class="slot">👀</div><h1>${pick(WAITING, r.id)}</h1></div>
+      <div class="name"><h1 dir="auto">${esc(names(find, r.winners))}!</h1><p>${quip(r)}</p></div>
     </div>
-    <div class="side">${label}
     <div class="podium">${column(2)}${column(1)}${column(3)}</div>
-    ${rest.length ? `<ul class="rest">${rest.slice(0, tv ? 6 : 99).map((t) => `<li>${avatar(find(t.p), "s")}<span dir="auto">${esc(find(t.p).name)}</span><b>${count(t.votes, "vote")}</b></li>`).join("")}</ul>` : ""}</div>
+    ${rest.length ? `<ul class="rest">${rest.map((t) => `<li>${avatar(find(t.p), "s")}<span dir="auto">${esc(find(t.p).name)}</span><b>${count(t.votes, "vote")}</b></li>`).join("")}</ul>` : ""}
   </div>${soundButton()}`;
-}
-/** Winners shown big: the whole photo, or their creature. */
-const heroes = (ids, top = "") => `<div class="heroes">${ids.slice(0, 3).map((id) => {
-  const p = find(id);
-  return `<span class="hero">${top}${p.photo ? `<img src="/photo/${id}/full?v=${p.photo}" alt="">` : avatar(p)}</span>`;
-}).join("")}</div>`;
-/** Make each one as big as the space allows, keeping the photo's own shape. */
-function fitHeroes() {
-  $$(".heroes").forEach((box) => {
-    const all = $$(".hero", box), room = box.clientWidth / all.length - 16;
-    all.forEach((el) => {
-      const img = $("img", el), shape = img && !el.querySelector(".av") && img.naturalWidth ? img.naturalWidth / img.naturalHeight : 1;
-      const h = Math.max(0, Math.min(box.clientHeight, room / shape));
-      el.style.height = `${h}px`;
-      el.style.width = `${h * shape}px`;
-      el.style.fontSize = `${h * 0.56}px`;
-      if (img && !img.complete) img.onload = fitHeroes;
-    });
-  });
-}
-addEventListener("resize", fitHeroes);
-
-/** Shuffle through faces like a slot machine until the winner is up. */
-function shuffleFaces(box) {
-  const people = state.people.filter((p) => p.nominee && !p.gone);
-  let i = Math.floor(Math.random() * people.length);
-  const spin = () => {
-    if (!box.isConnected) return;
-    i = (i + 1 + Math.floor(Math.random() * (people.length - 1))) % people.length || 0;
-    box.innerHTML = avatar(people[i], "xl");
-    wait(120, spin);
-  };
-  if (people.length) spin();
 }
 revealView.after = () => {
   const box = $(".reveal");
   const steps = $$(".step").sort((a, b) => b.dataset.place - a.dataset.place);
   if (!steps.length) return sound.play("party");
-  fitHeroes();
   const gone = net.now() - state.at;
   const finish = () => {
     steps.forEach((s) => s.classList.add("up"));
@@ -218,7 +184,6 @@ revealView.after = () => {
   if (calm || gone > 9000) { sound.play("party"); return finish(); }
   sound.play("off");
   revealing = state.round.id;
-  shuffleFaces($(".slot", box));
   let t = 2400;
   sound.drum(2.4);
   steps.forEach((s, i) => {
@@ -283,9 +248,9 @@ function awardsView() {
   return `<div class="page awards">
     <div class="champ">
       <p class="lead">تاج العيلة بيروح لـ...</p>
-      <div class="slot"></div>
+      <div class="slot">👀</div>
       <div class="after">
-        ${heroes(champs, crown)}
+        <div class="faces">${champs.slice(0, 3).map((p) => `<span class="crowned">${crown}${avatar(find(p), "xl")}</span>`).join("")}</div>
         <h1 dir="auto">${esc(names(find, champs) || "ولا حدا")}</h1>
         <p>${champs.length ? `${count(titled[0].wins, "title")} من أصل ${count(state.results.length, "question")}` : "ما حدا صوّت أصلاً."}</p>
         ${shareButton()}
@@ -303,12 +268,11 @@ function awardsView() {
 awardsView.after = () => {
   const box = $(".awards");
   const gone = net.now() - state.at;
-  const finish = () => { box.classList.add("done"); $(".slot", box).remove(); fitHeroes(); };
+  const finish = () => { box.classList.add("done"); $(".slot", box).remove(); };
   if (tv) wait(Math.max(0, 12000 - gone), glide);
   if (calm || gone > 6000) { sound.play("win"); return finish(); }
   sound.play("off");
   sound.drum(3.2);
-  shuffleFaces($(".slot", box));
   wait(Math.max(0, 3200 - gone), () => { finish(); sound.winner("win"); confetti("👑"); });
 };
 /** Nobody can scroll the TV, so move through long results a screen at a time, then start again. */
@@ -340,6 +304,15 @@ if (tv) {
   sound.enable();
   for (const type of ["click", "keydown"]) addEventListener(type, () => { if (!sound.on) sound.enable(true); });
 }
+
+// ---- photos ----
+// A photo that didn't arrive is asked for again, up to three times.
+document.addEventListener("error", (e) => {
+  const img = e.target, tries = Number(img.dataset?.tries ?? 0);
+  if (img.tagName !== "IMG" || tries >= 3) return;
+  img.dataset.tries = tries + 1;
+  setTimeout(() => { img.src = `${img.src.split("&")[0]}&try=${tries + 1}`; }, 1000 * (tries + 1));
+}, true);
 
 // ---- taps ----
 document.addEventListener("click", (e) => {
