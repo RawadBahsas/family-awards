@@ -109,7 +109,7 @@ function editQuestion(q) {
   dlg.showModal();
 }
 function editPerson(p) {
-  let photo; // undefined: unchanged, null: removed, string: new JPEG
+  let photo, photoFull; // undefined: unchanged, null: removed, string: new JPEG
   dlg.innerHTML = `<form method="dialog"><h2>عدّل الشخص</h2>
     <div class="photo"><span id="pv">${avatar(p, "xl")}</span><div class="btns"><label class="btn quiet">اختار صورة<input type="file" accept="image/*" hidden></label><button type="button" class="quiet" data-nophoto ${p.photo ? "" : "hidden"}>شيل الصورة</button></div></div>
     <label>الاسم <input name="name" value="${esc(p.name)}" maxlength="24" dir="auto"></label>
@@ -118,27 +118,37 @@ function editPerson(p) {
     <div class="btns"><button value="save">احفظ</button><button value="" class="quiet">إلغاء</button><button value="del" class="danger">احذف</button></div></form>`;
   $("input[type=file]", dlg).onchange = async (e) => {
     try {
-      photo = await shrink(e.target.files[0]);
+      ({ photo, photoFull } = await shrink(e.target.files[0]));
       $("#pv").innerHTML = `<span class="av xl"><img src="data:image/jpeg;base64,${photo}" alt=""></span>`;
       $("[data-nophoto]", dlg).hidden = false;
     } catch { toast("هالملف مو صورة."); }
   };
-  $("[data-nophoto]", dlg).onclick = (e) => { photo = null; e.target.hidden = true; $("#pv").innerHTML = avatar({ ...p, photo: 0 }, "xl"); };
+  $("[data-nophoto]", dlg).onclick = (e) => { photo = photoFull = null; e.target.hidden = true; $("#pv").innerHTML = avatar({ ...p, photo: 0 }, "xl"); };
   dlg.onclose = () => {
     const f = $("form", dlg);
-    if (dlg.returnValue === "save") net.send({ t: "savePerson", id: p.id, name: f.name.value, emoji: f.emoji.value, nominee: f.nominee.checked, photo });
+    if (dlg.returnValue === "save") net.send({ t: "savePerson", id: p.id, name: f.name.value, emoji: f.emoji.value, nominee: f.nominee.checked, photo, photoFull });
     if (dlg.returnValue === "del") net.send({ t: "deletePerson", id: p.id });
   };
   dlg.returnValue = "";
   dlg.showModal();
 }
-/** Centre-crop to a small square JPEG in the browser, so uploads stay tiny. */
+/** Two JPEGs, made in the browser so uploads stay small: a square for the lists and the whole photo for the winner screen. */
 async function shrink(file) {
   const img = await createImageBitmap(file);
-  const side = Math.min(img.width, img.height), c = document.createElement("canvas");
-  c.width = c.height = 320;
-  c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 320, 320);
-  return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+  const jpeg = (sx, sy, sw, sh, w, h, quality) => {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+    return c.toDataURL("image/jpeg", quality).split(",")[1];
+  };
+  const side = Math.min(img.width, img.height);
+  const photo = jpeg((img.width - side) / 2, (img.height - side) / 2, side, side, 320, 320, 0.85);
+  const scale = Math.min(1, 1100 / Math.max(img.width, img.height));
+  let photoFull, quality = 0.86;
+  // The server takes messages up to 400,000 characters.
+  do photoFull = jpeg(0, 0, img.width, img.height, Math.round(img.width * scale), Math.round(img.height * scale), quality);
+  while (photoFull.length > 320_000 && (quality -= 0.12) > 0.2);
+  return { photo, photoFull };
 }
 
 // ---- events ----

@@ -160,16 +160,37 @@ function revealView() {
     </div>`;
   };
   const rest = r.tally.filter((t) => t.place > 3 || place(t.place).length > 3);
-  return `<div class="page reveal">
-    ${label}
+  return `<div class="page reveal duel">
     <div class="who">
       <div class="drum"><div class="slot"></div><h1>${pick(WAITING, r.id)}</h1></div>
-      <div class="name"><h1 dir="auto">${esc(names(find, r.winners))}!</h1><p>${quip(r)}</p></div>
+      <div class="name ${r.winners.length > 1 ? "tied" : ""}">${heroes(r.winners)}<h1 dir="auto">${esc(names(find, r.winners))}!</h1><p>${quip(r)}</p></div>
     </div>
+    <div class="side">${label}
     <div class="podium">${column(2)}${column(1)}${column(3)}</div>
-    ${rest.length ? `<ul class="rest">${rest.map((t) => `<li>${avatar(find(t.p), "s")}<span dir="auto">${esc(find(t.p).name)}</span><b>${count(t.votes, "vote")}</b></li>`).join("")}</ul>` : ""}
+    ${rest.length ? `<ul class="rest">${rest.slice(0, tv ? 6 : 99).map((t) => `<li>${avatar(find(t.p), "s")}<span dir="auto">${esc(find(t.p).name)}</span><b>${count(t.votes, "vote")}</b></li>`).join("")}</ul>` : ""}</div>
   </div>${soundButton()}`;
 }
+/** Winners shown big: the whole photo, or their creature. */
+const heroes = (ids, top = "") => `<div class="heroes">${ids.slice(0, 3).map((id) => {
+  const p = find(id);
+  return `<span class="hero">${top}${p.photo ? `<img src="/photo/${id}/full?v=${p.photo}" alt="">` : avatar(p)}</span>`;
+}).join("")}</div>`;
+/** Make each one as big as the space allows, keeping the photo's own shape. */
+function fitHeroes() {
+  $$(".heroes").forEach((box) => {
+    const all = $$(".hero", box), room = box.clientWidth / all.length - 16;
+    all.forEach((el) => {
+      const img = $("img", el), shape = img && !el.querySelector(".av") && img.naturalWidth ? img.naturalWidth / img.naturalHeight : 1;
+      const h = Math.max(0, Math.min(box.clientHeight, room / shape));
+      el.style.height = `${h}px`;
+      el.style.width = `${h * shape}px`;
+      el.style.fontSize = `${h * 0.56}px`;
+      if (img && !img.complete) img.onload = fitHeroes;
+    });
+  });
+}
+addEventListener("resize", fitHeroes);
+
 /** Shuffle through faces like a slot machine until the winner is up. */
 function shuffleFaces(box) {
   const people = state.people.filter((p) => p.nominee && !p.gone);
@@ -186,6 +207,7 @@ revealView.after = () => {
   const box = $(".reveal");
   const steps = $$(".step").sort((a, b) => b.dataset.place - a.dataset.place);
   if (!steps.length) return sound.play("party");
+  fitHeroes();
   const gone = net.now() - state.at;
   const finish = () => {
     steps.forEach((s) => s.classList.add("up"));
@@ -263,7 +285,7 @@ function awardsView() {
       <p class="lead">تاج العيلة بيروح لـ...</p>
       <div class="slot"></div>
       <div class="after">
-        <div class="faces">${champs.slice(0, 3).map((p) => `<span class="crowned">${crown}${avatar(find(p), "xl")}</span>`).join("")}</div>
+        ${heroes(champs, crown)}
         <h1 dir="auto">${esc(names(find, champs) || "ولا حدا")}</h1>
         <p>${champs.length ? `${count(titled[0].wins, "title")} من أصل ${count(state.results.length, "question")}` : "ما حدا صوّت أصلاً."}</p>
         ${shareButton()}
@@ -281,7 +303,7 @@ function awardsView() {
 awardsView.after = () => {
   const box = $(".awards");
   const gone = net.now() - state.at;
-  const finish = () => { box.classList.add("done"); $(".slot", box).remove(); };
+  const finish = () => { box.classList.add("done"); $(".slot", box).remove(); fitHeroes(); };
   if (tv) wait(Math.max(0, 12000 - gone), glide);
   if (calm || gone > 6000) { sound.play("win"); return finish(); }
   sound.play("off");
