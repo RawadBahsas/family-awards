@@ -207,3 +207,21 @@ export function confetti(emoji = "🎉") {
     if (now - start < 4500) requestAnimationFrame(tick); else c.remove();
   });
 }
+
+/** The TV's confetti: a few pieces that only fall and spin, which the graphics chip can do without redrawing the screen. */
+export function lightConfetti(emoji = "🎉") {
+  if (calm) return;
+  const box = document.createElement("div");
+  box.className = "confetti";
+  const colours = ["#ffb81c", "#ff3d8b", "#4fc3a1", "#86b3ff", "#f59ac4", "#c9e04f"];
+  for (let i = 0; i < 36; i++) {
+    const el = document.createElement("i"), time = `${2.4 + Math.random() * 1.6}s`, delay = `${Math.random() * 1.2}s`;
+    if (i % 6 === 0) el.textContent = emoji; else el.style.background = colours[i % 6];
+    el.style.left = `${(i * 2.75 + Math.random() * 2).toFixed(1)}%`;
+    el.style.webkitAnimationDuration = el.style.animationDuration = time;
+    el.style.webkitAnimationDelay = el.style.animationDelay = delay;
+    box.appendChild(el);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 5400);
+}

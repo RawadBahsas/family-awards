@@ -27,7 +27,7 @@ function send() {
   log = [];
 }
 
-/** Count frames for four seconds after a screen change. A TV that can't keep up loses the flying emoji. */
+/** Count frames for four seconds after a screen change. A TV that can't keep up with a winner screen loses the moving extras. */
 export function watch(view) {
   const mine = ++run, from = performance.now();
   let frames = 0, last = from, worst = 0;
@@ -39,7 +39,10 @@ export function watch(view) {
     last = now;
     if (!cut && now - from < 4000) return requestAnimationFrame(frame);
     const fps = Math.round(frames / ((now - from) / 1000));
-    if (fps < 35 && !document.hidden) meter.slow = true;
+    if (view === "winner" && !cut && fps < 35 && !document.hidden) {
+      meter.slow = true;
+      document.body.classList.add("slow");
+    }
     note(`screen ${view}`, `${fps} fps, longest freeze ${Math.round(worst)} ms`);
   });
 }

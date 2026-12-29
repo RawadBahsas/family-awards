@@ -1,4 +1,4 @@
-import { $, $$, esc, count, pick, calm, album, loadAlbum, avatar, finder, names, connect, hostControls, confetti } from "/common.js";
+import { $, $$, esc, count, pick, calm, album, loadAlbum, avatar, finder, names, connect, hostControls, confetti, lightConfetti } from "/common.js";
 import { sound } from "/music.js";
 import { meter, note, watch, listen } from "./meter.js";
 import qrcode from "/qrcode.js";
@@ -297,8 +297,12 @@ function glide() {
 // Only the TV plays sound: a roomful of phones drumming out of step is chaos.
 const soundButton = () => (tv && !sound.on ? `<button class="soundbtn" data-sound>🔊 شغّلوا الموسيقى</button>` : "");
 
-/** Phones only: a full screen of confetti is the heaviest thing a TV would have to draw, just as the zaffe starts. */
-const party = (emoji) => { if (!tv) confetti(emoji); };
+/** The TV gets a lighter confetti, and none once a winner screen has turned out too much for it. */
+function party(emoji) {
+  if (!tv) return confetti(emoji);
+  watch("winner");
+  if (!meter.slow) lightConfetti(emoji);
+}
 
 // ---- flying reactions ----
 function fly(emoji) {

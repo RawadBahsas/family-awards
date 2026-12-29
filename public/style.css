@@ -195,8 +195,11 @@ button:disabled { cursor: default; }
 .offline::before { content: "عم نرجع نتصل…"; position: fixed; top: 0; inset-inline: 0; text-align: center; background: #160620; color: #fff; font-weight: 600; padding: .3rem; z-index: 15; }
 
 /* TV screen */
-/* TVs have weak graphics chips, so nothing there moves non-stop. */
-.tv .rays::before, .tv .ticker div, .tv .drum h1, .tv .slot, .tv .hurry, .tv .awards .lead, .tv .eyes, .tv .pal .av, .tv .qe, .tv .soundbtn, .tv .done .p1 .av, .tv .crowned .av { animation: none !important; }
+/* TVs have weak graphics chips, so only the winner's photo moves non-stop there, until meter.js finds the TV too slow. */
+.tv .rays::before, .tv .ticker div, .tv .drum h1, .tv .slot, .tv .hurry, .tv .awards .lead, .tv .eyes, .tv .pal .av, .tv .qe, .tv .soundbtn, .tv.slow .p1 .av, .tv.slow .crowned .av { animation: none !important; }
+.tv .confetti { overflow: hidden; }
+.confetti i { position: absolute; top: -9vmin; width: 1.6vmin; height: 2.8vmin; font: normal 5vmin/1 sans-serif; animation: fall 3s linear both; }
+@keyframes fall { to { transform: translateY(118vh) rotate(800deg); } }
 .tv { font-size: clamp(18px, 2.4vmin, 34px); }
 .tv .page { max-width: min(94vw, 1700px); padding: 3vmin 0; }
 .tv .av { --s: 9vmin; } .tv .av.s { --s: 5vmin; } .tv .av.xl { --s: 24vmin; } .tv .slot { height: 25vmin; font-size: 18vmin; }

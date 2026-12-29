@@ -81,7 +81,15 @@ a { color: inherit; }
 .p1 .av { width: 15vmin; height: 15vmin; font-size: 8vmin; } .faces { display: inline-flex; } .step .av + .av { margin-right: -5vmin; }
 .rest { width: 95vmin; max-width: 100%; display: none; flex-wrap: wrap; justify-content: space-between; margin-top: 2vmin; } .done .rest { display: flex; }
 .rest li { width: 47%; display: flex; align-items: center; text-align: right; padding: .4vmin 0; } .rest span:nth-child(2) { flex: 1; margin: 0 1.5vmin; }
-.confetti { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9; }
+.confetti { position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; pointer-events: none; z-index: 9; }
+.confetti i { position: absolute; top: -9vmin; width: 1.6vmin; height: 2.8vmin; font: normal 5vmin/1 sans-serif; -webkit-animation: fall 3s linear both; animation: fall 3s linear both; }
+@-webkit-keyframes fall { to { transform: translateY(118vh) rotate(800deg); } }
+@keyframes fall { to { transform: translateY(118vh) rotate(800deg); } }
+/* The winner's photo wiggles. Browsers before Chrome 43 need the -webkit- names. */
+.done .p1 .av, .crowned .av { -webkit-animation: dance .5s ease-in-out infinite alternate; animation: dance .5s ease-in-out infinite alternate; }
+.slow .p1 .av, .slow .crowned .av { -webkit-animation: none; animation: none; }
+@-webkit-keyframes dance { from { transform: rotate(-10deg) translateY(2px); } to { transform: rotate(10deg) translateY(-3px); } }
+@keyframes dance { from { transform: rotate(-10deg) translateY(2px); } to { transform: rotate(10deg) translateY(-3px); } }
 .fly { position: fixed; bottom: 12vh; font-size: 7vmin; line-height: 1; z-index: 8; animation: fly 2.4s cubic-bezier(.2, .7, .5, 1) forwards; }
 @keyframes fly { 0% { transform: scale(.2); opacity: 0; } 10% { opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(4vmin, -75vh) rotate(200deg) scale(1.25); opacity: 0; } }
 
