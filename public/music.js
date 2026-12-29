@@ -1,7 +1,7 @@
 // The TV's sound: recorded music (see public/audio and the credits in README.md) plus synthesised effects.
 
 const TRACKS = {
-  show: { src: "/audio/show.mp3?v=2", gain: 1 }, // the background music, voting included
+  show: { src: "/audio/show.mp3?v=3", gain: 1 }, // the background music, voting included; the file itself is half as loud as the zaffe (10 dB lower)
   zaffe: { src: "/audio/zaffe.mp3?v=2", gain: 1, restart: true }, // each winner until the next question, and the final awards
 };
 // Which track each moment of the game gets, and how loud. "off" leaves room for the drumroll.
