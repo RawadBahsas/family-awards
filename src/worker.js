@@ -97,8 +97,8 @@ export class Game extends DurableObject {
         this.set("emptyBankFilled", true);
       });
     }
-    if (!this.get("questionsMixed")) {
-      // Runs once: put the live questions in SEED_QUESTIONS order. One the host has reworded is recognised by its emoji.
+    if (this.get("questionsMixed") !== 2) {
+      // Runs once per number: put the live questions in SEED_QUESTIONS order. One the host has reworded is recognised by its emoji.
       ctx.storage.transactionSync(() => {
         const live = this.rows("SELECT id, text, emoji FROM questions ORDER BY id");
         SEED_QUESTIONS.forEach(([emoji, text], i) => {
@@ -107,7 +107,7 @@ export class Game extends DurableObject {
           live.splice(live.indexOf(q), 1);
           this.sql.exec("UPDATE questions SET pos = ? WHERE id = ?", i + 1, q.id);
         });
-        this.set("questionsMixed", true);
+        this.set("questionsMixed", 2);
       });
     }
     if (!this.get("peopleV2")) {
