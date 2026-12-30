@@ -80,6 +80,8 @@ export class Game extends DurableObject {
         round_id INTEGER NOT NULL, voter TEXT NOT NULL, nominee INTEGER NOT NULL, PRIMARY KEY (round_id, voter));
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY);
     `);
+    // Where a question comes in the game. Questions without a place come last, in the order they were added.
+    if (!this.rows("SELECT 1 FROM pragma_table_info('questions') WHERE name = 'pos'").length) this.sql.exec("ALTER TABLE questions ADD COLUMN pos INTEGER");
     if (this.get("questionsVersion") !== QUESTIONS_VERSION) {
       // Runs once per version. Finished results keep their own copy of the question, so they survive.
       ctx.storage.transactionSync(() => {
@@ -93,6 +95,19 @@ export class Game extends DurableObject {
       ctx.storage.transactionSync(() => {
         if (!this.rows("SELECT 1 FROM questions LIMIT 1").length) this.restoreQuestions();
         this.set("emptyBankFilled", true);
+      });
+    }
+    if (!this.get("questionsMixed")) {
+      // Runs once: put the live questions in SEED_QUESTIONS order. One the host has reworded is recognised by its emoji.
+      ctx.storage.transactionSync(() => {
+        const live = this.rows("SELECT id, text, emoji FROM questions ORDER BY id");
+        SEED_QUESTIONS.forEach(([emoji, text], i) => {
+          const q = live.find((x) => x.text === text) ?? live.find((x) => x.emoji === emoji && !SEED_QUESTIONS.some((s) => s[1] === x.text));
+          if (!q) return;
+          live.splice(live.indexOf(q), 1);
+          this.sql.exec("UPDATE questions SET pos = ? WHERE id = ?", i + 1, q.id);
+        });
+        this.set("questionsMixed", true);
       });
     }
     if (!this.get("peopleV2")) {
@@ -113,10 +128,10 @@ export class Game extends DurableObject {
   set(key, value) { this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", key, JSON.stringify(value)); }
   /** Bring back the list as it was before "delete all", or the built-in one if there is no copy. */
   restoreQuestions() {
-    const list = this.get("deletedQuestions") ?? SEED_QUESTIONS.map(([emoji, text]) => ({ emoji, text }));
+    const list = this.get("deletedQuestions") ?? SEED_QUESTIONS.map(([emoji, text], i) => ({ emoji, text, pos: i + 1 }));
     for (const q of list) {
-      if (q.id) this.sql.exec("INSERT OR IGNORE INTO questions (id, text, emoji) VALUES (?, ?, ?)", q.id, q.text, q.emoji);
-      else this.sql.exec("INSERT INTO questions (text, emoji) VALUES (?, ?)", q.text, q.emoji);
+      if (q.id) this.sql.exec("INSERT OR IGNORE INTO questions (id, text, emoji, pos) VALUES (?, ?, ?, ?)", q.id, q.text, q.emoji, q.pos ?? null);
+      else this.sql.exec("INSERT INTO questions (text, emoji, pos) VALUES (?, ?, ?)", q.text, q.emoji, q.pos ?? null);
     }
   }
   get stage() { return this.get("stage") ?? IDLE; }
@@ -358,7 +373,7 @@ export class Game extends DurableObject {
       }
       case "deleteQuestion": this.sql.exec("DELETE FROM questions WHERE id = ?", id); return;
       case "clearQuestions": {
-        const all = this.rows("SELECT id, text, emoji FROM questions ORDER BY id");
+        const all = this.rows("SELECT id, text, emoji, pos FROM questions ORDER BY id");
         if (all.length) this.set("deletedQuestions", all);
         this.sql.exec("DELETE FROM questions");
         return;
@@ -423,7 +438,7 @@ export class Game extends DurableObject {
       room: new Set([...sockets.filter((c) => c.playing && c.me).map((c) => c.me), ...votes.keys()]).size,
       settings,
       pinFixed: !!this.env.ADMIN_PIN,
-      questions: this.rows("SELECT q.id, q.text, q.emoji, EXISTS (SELECT 1 FROM rounds r WHERE r.question_id = q.id AND r.revealed = 1) AS played FROM questions q ORDER BY q.id"),
+      questions: this.rows("SELECT q.id, q.text, q.emoji, EXISTS (SELECT 1 FROM rounds r WHERE r.question_id = q.id AND r.revealed = 1) AS played FROM questions q ORDER BY q.pos IS NULL, q.pos, q.id"),
       questionId: round?.question_id ?? null,
     };
     const setup = !this.env.ADMIN_PIN && !this.get("pin");
