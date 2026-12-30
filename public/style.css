@@ -241,7 +241,9 @@ input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),
 .rows li { display: flex; align-items: center; gap: .6rem; padding: .35rem 0; border-bottom: 1px solid #2b10381f; }
 .rows .text { flex: 1; min-width: 0; background: none; color: inherit; justify-content: flex-start; text-align: start; padding: .4rem 0; font-weight: 500; border-radius: 6px; gap: .5rem; overflow-wrap: anywhere; }
 .rows small { flex: none; opacity: .8; font-weight: 400; margin-inline-start: .4rem; } .played .text { color: #2b1038b8; } .rows .live { background: #63cfae55; }
-.rows .foot { justify-content: center; border: 0; padding: 1rem; } .person span span { display: inline; }
+.rows .foot { justify-content: center; border: 0; padding: 1rem; } .rows .hint { padding: 0 0 .5rem; opacity: .8; }
+.grip { flex: none; background: none; color: inherit; opacity: .6; padding: 0; width: 44px; min-height: 44px; justify-content: center; font-size: 1.3rem; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.rows .lifted { position: relative; z-index: 5; background: var(--paper); border-radius: 12px; box-shadow: 0 6px 18px #2b103855; } .lifted .grip { opacity: 1; cursor: grabbing; } .person span span { display: inline; }
 .card { background: #fff; border-radius: var(--r); padding: 1.2rem; display: grid; gap: .9rem; margin-bottom: 1rem; }
 .invite { grid-template-columns: 130px 1fr; align-items: center; } .invite p { overflow-wrap: anywhere; margin-bottom: .6rem; }
 dialog { border: 0; border-radius: 22px; padding: 1.3rem; width: min(94vw, 440px); margin: auto; background: var(--paper); color: var(--ink); } dialog::backdrop { background: #160620b3; }

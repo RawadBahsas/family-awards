@@ -3,7 +3,7 @@ import { sound } from "/music.js";
 import qrcode from "/qrcode.js";
 import { prepare, share } from "/share.js";
 
-let state, find;
+let state, find, dragging = false;
 const drawn = {};
 const dlg = $("#dlg");
 /** Redraw a block only when its content changed, so nothing jumps while the host is scrolling. */
@@ -46,9 +46,11 @@ function drawControl() {
 }
 
 function drawQuestions() {
+  if (dragging) return;
   const { questions, questionId } = state.host;
   const live = state.phase === "voting" || state.phase === "closed";
-  paint("#qlist", (questions.length ? `<li class="foot"><button class="quiet" data-copyq>📋 انسخ كل الأسئلة (${questions.length})</button></li>` : "") + questions.map((q) => `<li class="${q.played ? "played" : ""} ${live && q.id === questionId ? "live" : ""}">
+  paint("#qlist", (questions.length ? `<li class="foot"><button class="quiet" data-copyq>📋 انسخ كل الأسئلة (${questions.length})</button></li><li class="foot hint">اسحبوا ☰ لترتيب الأسئلة</li>` : "") + questions.map((q) => `<li data-q="${q.id}" class="${q.played ? "played" : ""} ${live && q.id === questionId ? "live" : ""}">
+    <button class="grip" aria-label="حرّك السؤال">☰</button>
     <button class="text" data-editq="${q.id}" dir="auto">${esc(q.emoji)} ${esc(q.text)}${q.played ? "<small>خلص</small>" : ""}</button>
     <button data-ask="${q.id}" ${live && q.id === questionId ? "disabled" : ""}>${live && q.id === questionId ? "شغّال" : q.played ? "عيدو" : "اسأل"}</button></li>`).join("")
     + (questions.length ? `<li class="foot"><button class="link" data-clearq>احذف كل الأسئلة</button></li>` : `<li class="foot"><button data-restoreq>رجّع الأسئلة</button></li>`));
@@ -140,6 +142,62 @@ async function shrink(file) {
   c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 320, 320);
   return c.toDataURL("image/jpeg", 0.85).split(",")[1];
 }
+
+// ---- putting the questions in order ----
+/** Save the order the list has on screen. */
+function saveOrder() {
+  const ids = $$("#qlist [data-q]").map((li) => Number(li.dataset.q));
+  if (net.send({ t: "orderQuestions", ids })) state.host.questions.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  drawn["#qlist"] = null; // the list on screen has moved, so draw it again even if the old order comes back
+  drawQuestions();
+}
+$("#qlist").addEventListener("pointerdown", (e) => {
+  const grip = e.target.closest(".grip");
+  if (!grip || dragging || e.button) return;
+  e.preventDefault();
+  const li = grip.closest("li"), list = li.parentNode, grab = e.clientY - li.getBoundingClientRect().top;
+  const before = $$("[data-q]", list).map((x) => x.dataset.q).join();
+  const from = e.clientY;
+  let y = from, shift = 0, frame;
+  dragging = true;
+  li.classList.add("lifted");
+  grip.setPointerCapture(e.pointerId);
+  // The others step aside. The held row itself never leaves the page, or the finger would lose it.
+  const step = () => {
+    const high = 110, low = innerHeight - 90; // holding near the top or bottom edge scrolls the page
+    if (y < Math.min(high, from - 8)) scrollBy(0, -Math.min(14, (high - y) / 6)); else if (y > Math.max(low, from + 8)) scrollBy(0, Math.min(14, (y - low) / 6));
+    let natural = li.getBoundingClientRect().top - shift;
+    for (;;) {
+      const at = y - grab, up = li.previousElementSibling, down = li.nextElementSibling;
+      if (up?.dataset.q && at < natural - up.offsetHeight / 2) { natural -= up.offsetHeight; list.insertBefore(up, li.nextSibling); }
+      else if (down?.dataset.q && at > natural + down.offsetHeight / 2) { natural += down.offsetHeight; list.insertBefore(down, li); }
+      else { shift = at - natural; break; }
+    }
+    li.style.transform = `translateY(${shift}px)`;
+    frame = requestAnimationFrame(step);
+  };
+  const move = (ev) => { y = ev.clientY; };
+  const drop = () => {
+    cancelAnimationFrame(frame);
+    for (const [type, fn] of [["pointermove", move], ["pointerup", drop], ["pointercancel", drop]]) grip.removeEventListener(type, fn);
+    li.classList.remove("lifted");
+    li.style.transform = "";
+    dragging = false;
+    if ($$("[data-q]", list).map((x) => x.dataset.q).join() === before) drawQuestions(); else saveOrder();
+  };
+  for (const [type, fn] of [["pointermove", move], ["pointerup", drop], ["pointercancel", drop]]) grip.addEventListener(type, fn);
+  step();
+});
+$("#qlist").addEventListener("keydown", (e) => {
+  const li = e.target.closest(".grip")?.closest("li");
+  const other = e.key === "ArrowUp" ? li?.previousElementSibling : e.key === "ArrowDown" ? li?.nextElementSibling : null;
+  if (!other?.dataset.q) return;
+  e.preventDefault();
+  li.parentNode.insertBefore(other, e.key === "ArrowUp" ? li.nextSibling : li);
+  const id = li.dataset.q;
+  saveOrder();
+  $(`#qlist [data-q="${id}"] .grip`)?.focus();
+});
 
 // ---- events ----
 document.addEventListener("click", (e) => {

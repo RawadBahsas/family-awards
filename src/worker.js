@@ -363,6 +363,11 @@ export class Game extends DurableObject {
       case "addQuestions":
         for (const { emoji, text } of parseLines(m.text, 160)) this.sql.exec("INSERT INTO questions (text, emoji) VALUES (?, ?)", text, emoji);
         return;
+      case "orderQuestions": {
+        const ids = [...new Set(Array.isArray(m.ids) ? m.ids.slice(0, 1000).map(Number) : [])];
+        ids.forEach((q, i) => this.sql.exec("UPDATE questions SET pos = ? WHERE id = ?", i + 1, q || 0));
+        return;
+      }
       case "saveQuestion": {
         const text = clean(m.text, 160);
         if (!text) throw new Oops("السؤال فاضي.");
