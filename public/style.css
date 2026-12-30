@@ -251,5 +251,4 @@ dialog { border: 0; border-radius: 22px; padding: 1.3rem; width: min(94vw, 440px
 dialog form { display: grid; gap: .9rem; } .photo { display: flex; align-items: center; gap: 1rem; }
 .admin .av .eyes { animation: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-.credit { font-size: .72rem; line-height: 1.4; text-align: center; margin-top: 1rem; } .credit a { color: inherit; }
-.tv .credit { grid-column: 1 / -1; font-size: .6em; margin: 0; }
+.credit { font-size: .75rem; text-align: center; margin-top: 1rem; color: inherit; opacity: .7; }

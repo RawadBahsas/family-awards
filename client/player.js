@@ -9,8 +9,6 @@ const app = $("#app"), tabs = $("#tabs"), bar = $("#hostbar"), status = $("#stat
 const EMOJI = ["😂", "🔥", "👏", "😱", "🍅", "💃"];
 let state, find, tab = "play", drawn = "", timers = [], revealing = null;
 
-const CREDIT = `<p class="credit" dir="ltr">Music: “Happy Happy Game Show” by Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; “<a href="https://archive.org/details/EgyptianMizmarAtWedding" target="_blank" rel="noopener">Egyptian Mizmar at Wedding</a>” by krezk, licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/2.5/ca/" target="_blank" rel="noopener">CC BY-NC-SA 2.5 CA</a>. Trimmed, volume adjusted.</p>`;
-
 // ---- the jokes ----
 const TICKER = ["ممنوع الزعل", "القرار نهائي ولا يقبل النقاش", "الرشاوي بعد اللعبة", "لجنة التحكيم مو محايدة أبداً", "ممنوع الاتصال بمحامي", "الأصوات سرية، الوجوه لأ", "الخسران بيجلي الصحون"];
 const VOTED = ["صوتك بالصندوق 🤫", "ولا كأنو شفنا شي 👀", "اختيار جريء 😏", "سرّك ببير 🕳️", "الله يستر عليك 🙈", "انكتب بالتاريخ 📜"];
@@ -120,7 +118,7 @@ function lobbyView() {
     </div>
     ${tv ? qr() : ""}
     <div class="crowd">${people.map((p, i) => `<button class="pal" data-poke style="--i:${i}">${avatar(p)}<b dir="auto">${esc(p.name)}</b></button>`).join("")}</div>
-    ${CREDIT}
+    ${tv ? "" : `<a class="credit" href="/credits">🎵 الموسيقى</a>`}
   </div>${soundButton()}`;
 }
 

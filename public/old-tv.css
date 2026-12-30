@@ -47,7 +47,6 @@ a { color: inherit; }
 .qr { background: #fff; border: 3px solid #2b1038; border-radius: 2.5vmin; padding: 1vmin; width: 36vmin; } .qr svg { display: block; width: 100%; height: auto; }
 .crowd { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; margin-top: 3vmin; }
 .pal { width: 14vmin; margin: 1vmin .3vmin; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
-.credit { width: 100%; font-size: .6em; text-align: center; margin-top: 1vmin; }
 
 /* voting */
 .ask { position: relative; background: #fff7ea; border: 3px solid #2b1038; border-radius: 4vmin; box-shadow: 0 1vmin 0 #2b1038; padding: 1.5vmin 3vmin 2vmin 16vmin; margin-left: 25vmin; min-height: 19vmin; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }

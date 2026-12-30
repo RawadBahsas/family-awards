@@ -47,7 +47,7 @@ Forgot the PIN? Add a secret named `ADMIN_PIN` to the Worker in Cloudflare. It r
 
 By Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under
 [Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Volume and endings adjusted.
-Keep the credit line on the waiting screen: the licence requires it.
+Keep `/credits` and the small link to it on the phones: the licences require credit.
 
 - "Happy Happy Game Show" (`public/audio/show.mp3`)
 
