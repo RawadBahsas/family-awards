@@ -28,7 +28,7 @@ function send() {
 }
 
 /** Count frames for four seconds after a screen change. A TV that can't keep up with a winner screen loses the moving extras. */
-export function watch(view) {
+export function watch(view, again) {
   const mine = ++run, from = performance.now();
   let frames = 0, last = from, worst = 0;
   requestAnimationFrame(function frame() {
@@ -42,6 +42,10 @@ export function watch(view) {
     if (view === "winner" && !cut && fps < 35 && !document.hidden) {
       meter.slow = true;
       document.body.classList.add("slow");
+    }
+    // Loading the page makes the first count on the waiting screen low, so count twice before stopping the ribbon.
+    if (view === "lobby" && !cut && fps < 35 && !document.hidden) {
+      if (again) document.body.classList.add("still"); else watch(view, true);
     }
     note(`screen ${view}`, `${fps} fps, longest freeze ${Math.round(worst)} ms`);
   });
